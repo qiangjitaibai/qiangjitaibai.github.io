@@ -318,10 +318,13 @@ tr:last-child td { border-bottom: none; }
   table, .table-scroll.compact table { min-width: 0; }
 }
 
+.contents ul.entry-links { margin-top: .55rem; border-top: 1px solid var(--rule); border-left: 0; }
+.contents .entry-links a { font-size: .86rem; color: var(--accent); }
+
   </style>
   <meta name="vector-weekly-date" content="2026-11-29">
   <meta name="vector-weekly-issue" content="003">
-  <meta name="vector-weekly-summary" content="差分位切片、阶段预取选择、RISC-V 矩阵工作稿、浮点归约和取指预取。">
+  <meta name="vector-weekly-summary" content="位切片复用与回退、离线预取提示、RISC-V IME 跨页回归、浮点归约和取指预取。">
 </head>
 <body>
   <a class="skip" href="#article">跳至正文</a>
@@ -341,13 +344,14 @@ tr:last-child td { border-bottom: none; }
   <main class="wrap layout">
     <nav class="contents" aria-label="本期目录">
       <p>本期目录</p>
-      <ul><li><a href="#vector">矢量与矩阵</a></li><li><a href="#cpu">通用处理器架构</a></li><li><a href="#open">开源项目与规范</a></li><li><a href="#patents">专利</a></li><li><a href="#ai">AI 工程实践</a></li><li><a href="#appendix">线索附录</a></li><li><a href="#vendor">厂商公开动态</a></li></ul>
+      <ul><li><a href="#vector">矢量与矩阵</a></li><li><a href="#cpu">通用处理器架构</a></li><li><a href="#open">开源项目与规范</a></li><li><a href="#patents">专利</a></li><li><a href="#ai">AI 工程实践</a></li><li><a href="#appendix">线索附录</a></li><li><a href="#vendor">厂商公开动态</a></li></ul><ul class="entry-links"><li><a href="#entry-01">ISTS 位切片</a></li><li><a href="#entry-02">GPS 阶段预取</a></li><li><a href="#ime-page-regression">IME 跨页回归</a></li></ul>
     </nav>
     <article class="article" id="article" tabindex="-1">
       <h2 id="vector">矢量与矩阵</h2>
 <h3 id="entry-01">ISTS 用相差两位的参考向量复用点积</h3>
 <p><em>A Differential Computing Accelerator for LLM Inference Leveraging Bit-Slice Transition Sparsity</em></p>
 <p>预印本 arXiv:2611.34630v1，11 月 25 日投稿，11 月 26 日列入 arXiv 公告。Yifan Wang、Zetao Guo、You Xiao、Wendi Sun、Song Chen 均署名中国科学技术大学。未找到作者公开的 ISTS RTL 或仿真器入口。<a href="https://arxiv.org/list/cs.AR/recent">公告列表</a> · <a href="https://arxiv.org/abs/2611.34630v1">版本记录</a> · <a href="https://arxiv.org/html/2611.34630v1">公开全文</a></p>
+<p>若一组稠密低位面各自到参考模式只差一两位，阵列可以先算参考点积，再用两条修正通路生成各目标的部分和。可以先在算力吃紧的预填充层验证 ISTS。碰到解码带宽瓶颈，或三翻及以上的目标集中在同几块 tile，先数回退点积占了多少引擎时隙，再决定要不要加修正通路。<a href="https://arxiv.org/html/2611.34630v1#S5.SS6">预填充和解码对照</a></p>
 <h4 id="entry-01-part-1">两个稠密位面共用一次点积</h4>
 <p>设激活依次为 <code>[3, −2, 7, 4, 5, 1]</code>。取相邻量化权重的同一位构成位面向量（BSV），每个为 1 的位置选入对应激活。这里的参考位面为 <code>111010</code>，目标为 <code>101110</code>。从左起编号 0，两者只有位置 1 和 3 不同。目标和参考一样有四个 1，按跳过 0 的做法需要分别累加四项。算出参考部分和后，去掉位置 1 的 −2，再加上位置 3 的 4，就得到目标部分和。这是本刊的六位手算例。论文硬件采用十位。<a href="https://arxiv.org/html/2611.34630v1#S3.SS1">位面表示与差分公式</a></p>
 <div class="table-scroll compact" role="region" tabindex="0" aria-label="正文表格 1"><table>
@@ -384,10 +388,10 @@ tr:last-child td { border-bottom: none; }
 </div><p>修正加减的是当前激活值，方向由参考位决定，激活本身可以有正有负。如果这个位面对应权重的第 2 位，19 还要乘以 4 才进入输出累加。二进制补码的权重符号位使用负位权，位面上的点积差分仍按同一公式计算。权重相同的参考码可被许多目标共享，参考部分和则要随着激活块变化重新计算。参考表保存位模式，部分和寄存器保存当前激活块的计算结果。下一组激活进来时，可以沿用前者，再算一份部分和。<a href="https://arxiv.org/html/2611.34630v1#S2.SS1">位面权值及差分</a> · <a href="https://arxiv.org/html/2611.34630v1#S4.SS2">部分和重建</a></p>
 <h4 id="entry-01-part-2">创新点与实现细节</h4>
 <ol>
-<li>构建一组能覆盖邻近模式的参考。 作者用 Steiner Absorption Table Construction（SATC）从候选位模式中挑参考，以汉明距离 2 的邻域覆盖更多目标。参考模式可以是中间点，未必直接来自该组权重。此前的子集复用会把子集的和传给超集，若最接近的模式既要加元素又要减元素，它就无法一步到达。ISTS 容许两个方向的修正，并要求目标从参考一步到达。参考部分和就绪后，各目标可以独立开始。作者用 32 组、每组 128 个采样 BSV 比较选点方法，直接选频率最高者覆盖 64.45%，最小化总汉明距离的 k-median 为 79.30%，SATC 为 93.77%。整数规划在该小规模对照中达 95.70%，构建耗时 12,566.4 秒，SATC 用 0.16 秒。为现有硬件选参考时，先数落在两翻范围内的目标。平均距离下降时，三翻以上的目标仍要走直接点积。<a href="https://arxiv.org/html/2611.34630v1#S3.SS2">选点和小规模对照</a></li>
-<li>描述符和两条修正通路一起定宽。 十个位置支持零翻、一翻、两翻，模式数为 1+10+45=56。六位 flip code 已经够用，另四位选择 16 个参考，正好占原始十位 BSV 的宽度。还需另存参考表和 fallback 位置。若增至三翻，光是位置组合就要加 120 种，连同参考编号变成 12 位。每列用组合逻辑把双翻位置化为十位环上的起点和距离。PE 读参考部分和，按解码后的两个位置选激活、按参考位加减，零翻或一翻把空槽置零，再按位权对齐。做综合对照时，可单独查看激活选择器的路径延迟，以及参考部分和寄存器驱动各 PE 时的扇出。<a href="https://arxiv.org/html/2611.34630v1#S3.SS4">编码位宽</a> · <a href="https://arxiv.org/html/2611.34630v1#S4.SS3">PE 与编解码</a></li>
-<li>同一批计算里区分参考、修正和直接点积。 激活与参考进入核后，Steiner Engine 先为当前激活块算多条参考部分和。PE 阵列用其中一条加两项修正，同时引擎可准备后续工作。参考部分和寄存器有双缓冲，参考表和输入寄存器各有三缓冲。超出两翻范围的原始 BSV 也在该引擎做直接点积，控制器优先算参考，再把剩余时隙给 fallback。某批三翻以上的模式集中到达时，直接点积共用该引擎。如果它们占满参考请求用剩的时隙，PE 阵列可能等不到待计算的数据。<a href="https://arxiv.org/html/2611.34630v1#S4.SS1">执行路径与缓冲</a></li>
-<li>静态权重可以少改一位，运行时的 K/V 要现场编码。 距离恰好为 3 的权重 BSV 可用 FlipPrune 消掉一个差异，从而仍使用两条修正通路。算法不改权重符号位，用相对原量化值的累计误差给候选排序。例如权重 0→4 的代价为 4，2→3 的代价为 0.5。运行时 K/V 使用校准得到的参考表，比较器把十位异或结果分成五组，每组两位，逐级合并「至少一位」「至少两位」「至少三位」。超过两位的候选直接失效，有效候选按距离取近者，完全落空就保留原始 BSV。编码开销在 K/V 投影时付出，后续注意力计算可使用编码结果。<a href="https://arxiv.org/html/2611.34630v1#S3.SS3">FlipPrune</a> · <a href="https://arxiv.org/html/2611.34630v1#S4.SS4">K/V 匹配器</a></li>
+<li>构建一组能覆盖邻近模式的参考。作者用 Steiner Absorption Table Construction（SATC）从候选位模式中挑参考，以汉明距离 2 的邻域覆盖更多目标。参考模式可以是中间点，未必直接来自该组权重。此前的子集复用会把子集的和传给超集，若最接近的模式既要加元素又要减元素，它就无法一步到达。ISTS 容许两个方向的修正，并要求目标从参考一步到达。参考部分和就绪后，各目标可以独立开始。作者用 32 组、每组 128 个采样 BSV 比较选点方法，直接选频率最高者覆盖 64.45%，最小化总汉明距离的 k-median 为 79.30%，SATC 为 93.77%。整数规划在该小规模对照中达 95.70%，构建耗时 12,566.4 秒，SATC 用 0.16 秒。为现有硬件选参考时，先数落在两翻范围内的目标。平均距离下降时，三翻以上的目标仍要走直接点积。<a href="https://arxiv.org/html/2611.34630v1#S3.SS2">选点和小规模对照</a></li>
+<li>描述符和两条修正通路一起定宽。十个位置支持零翻、一翻、两翻，模式数为 1+10+45=56。六位 flip code 已经够用，另四位选择 16 个参考，正好占原始十位 BSV 的宽度。还需另存参考表和 fallback 位置。若增至三翻，光是位置组合就要加 120 种，连同参考编号变成 12 位。每列用组合逻辑把双翻位置化为十位环上的起点和距离。PE 读参考部分和，按解码后的两个位置选激活、按参考位加减，零翻或一翻把空槽置零，再按位权对齐。做综合对照时，可单独查看激活选择器的路径延迟，以及参考部分和寄存器驱动各 PE 时的扇出。<a href="https://arxiv.org/html/2611.34630v1#S3.SS4">编码位宽</a> · <a href="https://arxiv.org/html/2611.34630v1#S4.SS3">PE 与编解码</a></li>
+<li>同一批计算里区分参考、修正和直接点积。激活与参考进入核后，Steiner Engine 先为当前激活块算多条参考部分和。PE 阵列用其中一条加两项修正，同时引擎可准备后续工作。参考部分和寄存器有双缓冲，参考表和输入寄存器各有三缓冲。超出两翻范围的原始 BSV 也在该引擎做直接点积，控制器优先算参考，再把剩余时隙给 fallback。某批三翻以上的模式集中到达时，直接点积共用该引擎。如果它们占满参考请求用剩的时隙，PE 阵列可能等不到待计算的数据。<a href="https://arxiv.org/html/2611.34630v1#S4.SS1">执行路径与缓冲</a></li>
+<li>静态权重可以少改一位，运行时的 K/V 要现场编码。距离恰好为 3 的权重 BSV 可用 FlipPrune 消掉一个差异，从而仍使用两条修正通路。算法不改权重符号位，用相对原量化值的累计误差给候选排序。例如权重 0→4 的代价为 4，2→3 的代价为 0.5。运行时 K/V 使用校准得到的参考表，比较器把十位异或结果分成五组，每组两位，逐级合并「至少一位」「至少两位」「至少三位」。超过两位的候选直接失效，有效候选按距离取近者，完全落空就保留原始 BSV。编码开销在 K/V 投影时付出，后续注意力计算可使用编码结果。<a href="https://arxiv.org/html/2611.34630v1#S3.SS3">FlipPrune</a> · <a href="https://arxiv.org/html/2611.34630v1#S4.SS4">K/V 匹配器</a></li>
 </ol>
 <h4 id="entry-01-part-3">预填充与解码的收益不同</h4>
 <p>作者用 32×32 PE 阵列，十位 BSV，每组 128 个 BSV、16 个参考，DDR4 峰值 51.2 GB/s。ISTS 和基线 PE 用同一 28 nm 库和 Design Compiler 按 500 MHz 综合，SRAM 访问用 CACTI 7.0 估计，片外 DDR4 用 DRAMSim3 模拟。整模型用基于 ANT 的周期级模拟器输入逐层张量，把各层延迟和能耗加总，并用 RTL 仿真交叉校核 ISTS 的时序。MCBP 对照只实现其 BRCR 路径。作者用 W4A8，在 OPT、LLaMA 和 Qwen 系列上比较端到端收益，提示长 1,024 token，解码 128 token，batch 为 8。数字来自综合与仿真，未经过本刊独立复现。<a href="https://arxiv.org/html/2611.34630v1#S5.SS1">配置和建模</a> · <a href="https://arxiv.org/html/2611.34630v1#S5.SS6">作者比较结果</a></p>
@@ -427,18 +431,50 @@ tr:last-child td { border-bottom: none; }
 </tr>
 </tbody>
 </table>
-</div><p>单向修正覆盖率为 69.6%，双向版本升到 93.52%。增加 FlipPrune 后的版本相对未剪的双向版本再提速 1.12×。预填充对照里，线性层平均加速 1.51×，注意力算子为 1.22×。进入带宽受限的解码后收益缩小。运行时 K/V 覆盖在作者的跨层实验中为 86%–96%，需要回退的 BSV 比例随层变化。设计空间里，保持 16 个参考和组大小 128，将位宽从 10 扩到 12 时，超过两次修正的比例从 9% 跳到 41%，省下的存储开销要与引擎多做的点积同算。<a href="https://arxiv.org/html/2611.34630v1#S5.SS6">消融与预填充/解码对照</a> · <a href="https://arxiv.org/html/2611.34630v1#S5.SS3">位宽搜索</a> · <a href="https://arxiv.org/html/2611.34630v1#S5.SS4">动态 K/V</a></p>
+</div><p>固定 W4A8 的整模型结果见上。作者还单独测试了不同算子、执行阶段和 BSV 位宽。<a href="https://arxiv.org/html/2611.34630v1#S5.SS6">消融与预填充/解码对照</a> · <a href="https://arxiv.org/html/2611.34630v1#S5.SS3">位宽搜索</a> · <a href="https://arxiv.org/html/2611.34630v1#S5.SS4">动态 K/V</a></p>
+<div class="table-scroll compact" role="region" tabindex="0" aria-label="正文表格 3"><table>
+<thead>
+<tr>
+<th scope="col">对照</th>
+<th scope="col">作者观察到的变化</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>单向改双向修正</td>
+<td>覆盖率由 69.6% 升至 93.52%</td>
+</tr>
+<tr>
+<td>双向再加 FlipPrune</td>
+<td>相对未剪的双向版本再提速 1.12×</td>
+</tr>
+<tr>
+<td>预填充与解码</td>
+<td>预填充线性层、注意力算子平均加速 1.51×、1.22×。进入带宽受限的解码后收益缩小</td>
+</tr>
+<tr>
+<td>运行时 K/V</td>
+<td>作者的跨层覆盖率为 86%–96%，回退比例随层变化</td>
+</tr>
+<tr>
+<td>位宽 10→12</td>
+<td>固定 16 个参考、组大小 128，超过两翻的占比由 9% 变为 41%</td>
+</tr>
+</tbody>
+</table>
+</div><p>较宽的 BSV 能减轻参考表相对原数据的存储开销，却把更多目标送回直接点积引擎。评估时将 DRAM 字节数、缓冲区大小和各 tile 的 fallback 等待周期放在一起，才能看出省下的存储是否抵过多做的点积。</p>
 <p>剪位还会改变数值。作者在 WikiText-2 量到 LLaMA-2-7B 的 INT4 困惑度 5.814，保守和激进剪位分别为 5.842、5.862。论文也测了下游任务，例如同一模型的 GSM8K 准确率从 12.78% 降到 12.56%（激进）。这些观测对应论文里的量化和数据集。在不同模型或校准集上，应把编码前量化模型、关闭剪位的精确复用和开启剪位的结果分开跑，才知道误差来自量化还是额外改位。<a href="https://arxiv.org/html/2611.34630v1#S5.SS2">困惑度与下游分数</a></p>
 <h4 id="entry-01-part-4">验证修正路径和回退队列</h4>
-<p>先固定十位参考及激活，枚举全部 56 种零至两翻模式，另送过半径的模式，逐项对比直接点积与修正路径。给两个有效槽分别送全加、全减及一加一减三种组合，激活中放入负值。零翻应完全绕过两条修正，未命中应走直接点积，权重符号位应在位权累加时走负权。检查跨组边界，避免上一组的参考部分和被下一组同编号目标读到。再固定 PE、时钟、DDR 带宽及有效工作总量，只改变 fallback 的位置。用一组随机均匀分散、一组集中到少量 tile 的输入，记录引擎优先处理新参考的拍数、fallback 排队深度、PE 空拍和片外字节。如果平均覆盖率相同而尾部完成时间拉长，先看热点组的直接点积是否占满了引擎。两项是本刊从数据路径推导的回归，论文未报告这组对照。</p>
+<p>本刊用软件对一组固定的十位参考和带符号激活枚举了全部 56 种零至两翻位置组合，修正值与直接点积逐项相同。这个结果只核对算术。做 RTL 回归时再送入超过半径的模式，检查是否切到直接点积路径。给两个有效槽分别送全加、全减及一加一减三种组合，激活中放入负值。零翻应完全绕过两条修正，未命中应走直接点积，权重符号位应在位权累加时走负权。检查跨组边界，避免上一组的参考部分和被下一组同编号目标读到。再固定 PE、时钟、DDR 带宽及有效工作总量，只改变 fallback 的位置。用一组随机均匀分散、一组集中到少量 tile 的输入，记录引擎优先处理新参考的拍数、fallback 排队深度、PE 空拍和片外字节。如果平均覆盖率相同而尾部完成时间拉长，先看热点组的直接点积是否占满了引擎。上述 RTL 回归和回退分布对照均为本刊建议。</p>
 <h2 id="cpu">通用处理器架构</h2>
 <h3 id="entry-02">GPS 用离线画像给每百万条退役指令选预取器</h3>
 <p><em>GPS: Guiding Phase-Level Prefetcher Selection with Data-Driven Method</em></p>
 <p>预印本 arXiv:2611.33859v1，11 月 25 日投稿，11 月 26 日列入 arXiv 公告，作者在版本页注明 HPCA 2027 已接收。Buqing Xu、Mengming Li、Qijun Zhang、Ziyan Guo、Zhiyao Xie 均署名香港科技大学。未找到作者公开的 GPS 制品入口。<a href="https://arxiv.org/list/cs.AR/recent">公告列表</a> · <a href="https://arxiv.org/abs/2611.33859v1">版本记录</a> · <a href="https://arxiv.org/html/2611.33859v1">公开全文</a></p>
+<p>遇到会重复执行、访存阶段也能用退役进度对齐的负载，可以把预取器选择移到离线，运行时在阶段边界读一条提示。若换输入会把访存转折推到另一段，先比较复用旧表、重新画像和固定策略的分段 IPC，再决定是否值得保留一份离线提示。作者用九个 gcc 输入比较了重新画像和借表。<a href="https://arxiv.org/html/2611.33859v1#S3.SS2">运行方式</a> · <a href="https://arxiv.org/html/2611.33859v1#S6.SS4.SSS2">输入对照</a></p>
 <h4 id="entry-02-part-1">从扫数组切到查指针</h4>
 <p>一个程序先沿连续缓存行读数组，进入图遍历后再根据刚取回的指针决定下次访问。第一段可以提前向后取多行。第二段若继续按顺序取，预取即使命中一些后续访问，也可能占用 MSHR、请求队列或片外带宽，把关键的按需请求往后推。在线控制器看到上一段的高准确率时，仍得等第二段提供足够反馈才有依据收手。切换点还可能在同一进程内反复出现，整段取平均会掩盖请求在这几处互相排队的情况。<a href="https://arxiv.org/html/2611.33859v1#S2">问题和动机</a></p>
 <p>GPS 先用目标程序单独跑一遍画像，再为这次轨迹上的每个阶段生成提示。阶段按退役指令数切分，每段 100 万条。在本刊构造的切换例里，PHW 到阶段边界才将已准备的提示写入 active 寄存器。下一批按需访问用新策略，测试还需跟踪旧阶段留在缓存或队列里的请求。<a href="https://arxiv.org/html/2611.33859v1#S3">画像与运行过程</a></p>
-<div class="table-scroll compact" role="region" tabindex="0" aria-label="正文表格 3"><table>
+<div class="table-scroll compact" role="region" tabindex="0" aria-label="正文表格 4"><table>
 <thead>
 <tr>
 <th scope="col">程序进度</th>
@@ -466,13 +502,13 @@ tr:last-child td { border-bottom: none; }
 </table>
 </div><h4 id="entry-02-part-2">创新点与实现细节</h4>
 <ol>
-<li>先在所有候选可见的设置下取得阶段画像。 采集阶段画像时，四个预取器都用固定度数接收同一段按需访问。PMU 跟踪退役计数，到阶段边界时触发采样。作者收集 33 项原始量，包括 L1D、L2、L3 的按需访问及 MSHR 指标、各预取器发出和有用的请求数、读写带宽、分支预测与误判。再离线计算 22 项比率或平均值，如按需未命中延迟、预取准确率、覆盖率和带宽利用率。平均 MSHR 未命中延迟使得模型有机会区分两个预取准确率相近、但同级等待时间不同的阶段。作者估计约 20 个原始量可用已有 PMU/PEBS 事件测得，其他计数可能要新增 tag、事件或时间戳。已有处理器能打开多个预取器，也还得逐项核对能读到哪些事件。<a href="https://arxiv.org/html/2611.33859v1#S3.SS1">画像条件与计数表</a></li>
-<li>按策略逐项打分，并在同一阶段内生成监督标签。 候选策略最多开两个预取器，活动引擎同时接收 demand 并按指定度数发预取。作者枚举单引擎策略，再从可行双引擎组合选 75%，尽量平衡各单策略出现次数。三种可调引擎用 10 档度数，Berti 固定为 1，最终 279 个候选。训练数据通过逐策略运行来采集阶段 IPC。把每种策略的 IPC 除以同一阶段的最高 IPC，例如候选为 1.8、该段最高为 2.0 时，标签为 0.9。模型用两个 MLP 表示策略、一个处理阶段特征、一个给组合打分。其中双策略嵌入用对称运算合并两个单策略的编码，交换策略的排列不会改变表示。训练先回归归一 IPC，再从同一组参数出发辨别阶段内排名前 10% 的策略，各训练 50 个 epoch。部署前，模型给目标程序每个阶段的全部候选打分，选最高的一条写入提示表。<a href="https://arxiv.org/html/2611.33859v1#S4">训练标签与模型</a> · <a href="https://arxiv.org/html/2611.33859v1#S6.SS5.SSS3">候选空间</a></li>
-<li>运行时只按退役进度顺序读提示。 OS 将提示表置于 DRAM，并初始化 Policy Hint Walker（PHW，负责顺序读取提示的硬件）。每条提示 16 位，容纳两个 3 位预取器编号和两个 5 位度数。512 位缓冲保存 32 条，5 位索引指向要用的槽位。active 和 next 各有一个 16 位寄存器，next 提前备妥，PMU 到达边界时切换。另计两个指针、表边界、阶段长度、缓存索引及控制位，论文估算增量片上状态 778 位、片外每十亿条指令约 2 KB。778 位只计运行时读提示的状态。部署时还要确认画像所需的硬件计数是否齐备。提示按退役序号读取，切线程及中断返回时都要核对计数起点和所属提示表。输入改变后则要检查原表能否跟上真实阶段。<a href="https://arxiv.org/html/2611.33859v1#S3.SS2">读取提示</a> · <a href="https://arxiv.org/html/2611.33859v1#S6.SS6.SSS1">开销明细</a></li>
+<li>先在所有候选可见的设置下取得阶段画像。采集阶段画像时，四个预取器都用固定度数接收同一段按需访问。PMU 跟踪退役计数，到阶段边界时触发采样。作者收集 33 项原始量，包括 L1D、L2、L3 的按需访问及 MSHR 指标、各预取器发出和有用的请求数、读写带宽、分支预测与误判。再离线计算 22 项比率或平均值，如按需未命中延迟、预取准确率、覆盖率和带宽利用率。平均 MSHR 未命中延迟使得模型有机会区分两个预取准确率相近、但同级等待时间不同的阶段。作者估计约 20 个原始量可用已有 PMU/PEBS 事件测得，其他计数可能要新增 tag、事件或时间戳。已有处理器能打开多个预取器，也还得逐项核对能读到哪些事件。<a href="https://arxiv.org/html/2611.33859v1#S3.SS1">画像条件与计数表</a></li>
+<li>按策略逐项打分，并在同一阶段内生成监督标签。候选策略最多开两个预取器，活动引擎同时接收 demand 并按指定度数发预取。作者枚举单引擎策略，再从可行双引擎组合选 75%，尽量平衡各单策略出现次数。三种可调引擎用 10 档度数，Berti 固定为 1，最终 279 个候选。训练数据通过逐策略运行来采集阶段 IPC。把每种策略的 IPC 除以同一阶段的最高 IPC，例如候选为 1.8、该段最高为 2.0 时，标签为 0.9。模型用两个 MLP 表示策略、一个处理阶段特征、一个给组合打分。其中双策略嵌入用对称运算合并两个单策略的编码，交换策略的排列不会改变表示。训练先回归归一 IPC，再从同一组参数出发辨别阶段内排名前 10% 的策略，各训练 50 个 epoch。部署前，模型给目标程序每个阶段的全部候选打分，选最高的一条写入提示表。<a href="https://arxiv.org/html/2611.33859v1#S4">训练标签与模型</a> · <a href="https://arxiv.org/html/2611.33859v1#S6.SS5.SSS3">候选空间</a></li>
+<li>运行时只按退役进度顺序读提示。OS 将提示表置于 DRAM，并初始化 Policy Hint Walker（PHW，负责顺序读取提示的硬件）。每条提示 16 位，容纳两个 3 位预取器编号和两个 5 位度数。512 位缓冲保存 32 条，5 位索引指向要用的槽位。active 和 next 各有一个 16 位寄存器，next 提前备妥，PMU 到达边界时切换。另计两个指针、表边界、阶段长度、缓存索引及控制位，论文估算增量片上状态 778 位、片外每十亿条指令约 2 KB。778 位只计运行时读提示的状态。部署时还要确认画像所需的硬件计数是否齐备。提示按退役序号读取，切线程及中断返回时都要核对计数起点和所属提示表。输入改变后则要检查原表能否跟上真实阶段。<a href="https://arxiv.org/html/2611.33859v1#S3.SS2">读取提示</a> · <a href="https://arxiv.org/html/2611.33859v1#S6.SS6.SSS1">开销明细</a></li>
 </ol>
 <h4 id="entry-02-part-3">仿真如何拆出阶段切换的贡献</h4>
 <p>作者用 gem5 生成数据并评估，配置包括 288 项 ROB，L1D 64 KB、16 个 MSHR，L2 512 KB、32 个 MSHR，末级 2 MB、36 个 MSHR，下面接 LPDDR5。每个 SimPoint 检查点先热身 1 亿条指令，再模拟后续 1 亿条。不同检查点按 CPI 加权。五折按工作负载分组，同一个负载的所有检查点在同一折，减少采样自相邻执行区间造成的训练/验证串漏。各预取选择方法共用 L1D 的 GS、CS、CPLX 和 Berti，L2 使用 Triage。作者在所选内存密集负载上，以同套候选下的 I-POP 为基线，计算几何平均 IPC 提升。这些是仿真结果，未在实体 PMU 或本刊系统上复现。<a href="https://arxiv.org/html/2611.33859v1#S5">仿真设置</a> · <a href="https://arxiv.org/html/2611.33859v1#S6.SS1">结果</a></p>
-<div class="table-scroll compact" role="region" tabindex="0" aria-label="正文表格 4"><table>
+<div class="table-scroll compact" role="region" tabindex="0" aria-label="正文表格 5"><table>
 <thead>
 <tr>
 <th scope="col">负载集合</th>
@@ -500,12 +536,13 @@ tr:last-child td { border-bottom: none; }
 </table>
 </div><p>作者还在同一轨迹逐阶段比较 279 个候选，把 IPC 最高者作为该阶段参考。按论文口径，GPS 距参考 2.6%，Alecto 和 I-POP 分别差 13.6% 和 14.2%。参考上限随候选集合和阶段定义而变。消融中，只根据画像给每个负载固定一条策略，增益为 3.10%。简单 MLP 由 10 项特征扩到 55 项时，增益从 2.22% 到 6.50%。用原 10 项特征、改成结构化策略模型时为 5.55%。作者评估的 50 万条阶段收益最高，100 万条结果在各套件内与它相差不超过 1%，只需一半的策略更新次数。到 800 万条及以上，阶段混合不同访问模式，优势逐渐收缩。<a href="https://arxiv.org/html/2611.33859v1#S1">参考基线</a> · <a href="https://arxiv.org/html/2611.33859v1#S6.SS2">因子消融</a> · <a href="https://arxiv.org/html/2611.33859v1#S6.SS5.SSS1">阶段长度</a></p>
 <p>作者在五折测试中报告，模型为一个阶段选出的策略约有 66% 落在该阶段实测 IPC 排名前 10% 的候选内。这个指标允许不止一个策略答对。把各组中排名最末的策略拉出来比较，前三个基准套件里，前 10% 组的 IPC 提升指标比前 1% 组低 1.9%，放宽到前 20% 则低 5.1%。工程上可把分类命中率和实际得分差值一起记录。如果某阶段选错名次但周期数相近，可以省掉重寻；另一些阶段选错后的差距更大，值得查 L2 MSHR 未命中率或 DRAM 读带宽等特征有没有漂移。<a href="https://arxiv.org/html/2611.33859v1#S6.SS3">作者的排名对照与特征分析</a></p>
-<p>提示表能否复用要看输入对程序进度的影响。作者用 gcc 的九种输入分别测试为新输入重新画像生成提示、复用来自其他输入的提示。在这九种输入上，借相似轨迹的提示比随机挑一份更有效。一个直接的工程检查是固定核心、缓存、四类预取器、候选表及带宽上限，先跑稳定的「连续扫描→索引访问」双段轨迹，再在首段中间插入一段无访存的指令，将真实转折推迟，同时保留原提示表。逐阶段对比退役计数、active/next、缓存行覆盖率、L2 miss latency、MSHR 合并或阻塞周期、按需排队时延和 IPC。若提示照旧生效而分段 IPC 下降，再用新轨迹重做画像，观察策略切换能否重新靠近访存行为转折。检查同时应做第 31 到第 32 个槽位附近的缓冲跨界、停走与切换上下文，确保重启时一条提示只消费一次。这些是从硬件接口推导的建议，论文没有报告该组回归。<a href="https://arxiv.org/html/2611.33859v1#S6.SS4.SSS2">输入复用实验</a></p>
+<p>作者在九种 gcc 输入上，以 I-POP 为共同基线。用其他单一输入训练、为目标输入重新画像生成提示，几何平均 IPC 提升 14.0%。按画像特征找相似输入后直接借表，提升 13.7%，随机借表为 11.3%。这是同一程序的输入变化。若新输入改变控制流，把访存转折点推到另一个阶段，还需比较原提示索引和实际访存进度。<a href="https://arxiv.org/html/2611.33859v1#S6.SS4.SSS2">输入复用实验</a></p>
+<p>可先固定核心、缓存、四类预取器、候选表及带宽上限，先跑稳定的「连续扫描→索引访问」双段轨迹，再在首段中间插入一段无访存的指令，将真实转折推迟，同时保留原提示表。逐阶段对比退役计数、active/next、缓存行覆盖率、L2 miss latency、MSHR 合并或阻塞周期、按需排队时延和 IPC。若提示照旧生效而分段 IPC 下降，再用新轨迹重做画像，观察策略切换能否重新靠近访存行为转折。检查同时应做第 31 到第 32 个槽位附近的缓冲跨界、停走与切换上下文，确保重启时一条提示只消费一次。这是本刊从硬件接口推导的回归。论文未报告该组轨迹。</p>
 <h2 id="open">开源项目与规范</h2>
 <h3 id="entry-03">RISC-V IME 草案明确区分 tile 传输长度和计算长度</h3>
 <p><em>规范工作稿 · RISC-V International Integrated Matrix Extension 工作组 · 2026-11-29 北京时间合入 ARC 审查修订，同日 12:17 发布工作稿快照 <code>e1a248f</code>。<a href="https://github.com/riscv/integrated-matrix-extension/releases/tag/riscv-isa-release-e1a248f-2026-11-29">工作稿快照</a></em></p>
-<p>设 <code>KLEN=4</code>、<code>LMUL=1</code>，且 <code>VLMAX≥12</code>。用 <code>VL=11</code> 加载 tile，相关行宽也是四个存储元素时，加载可以搬两整行，再搬第三行的三个元素。同一个 <code>VL</code> 交给矩阵乘累加就落入保留配置。计算用 <code>NLEN = VL / (KLEN × LMUL)</code> 确定活跃输出列，商必须是整数。先前传输章节要求 <code>VL</code> 为行宽的倍数，#84 删去这条限制。#83 同时为计算写明整除条件，不满足时也没有规定必须报非法指令。<a href="https://github.com/riscv/integrated-matrix-extension/commit/e4f85ff4e26bc233f0930013a77b8b7177c39815">计算长度修订</a> · <a href="https://github.com/riscv/integrated-matrix-extension/commit/9360f0820d3bfb42a237a3f20702a9b1e7db1a68">传输长度修订</a></p>
-<div class="table-scroll compact" role="region" tabindex="0" aria-label="正文表格 5"><table>
+<p>同一个 tile 的搬运和乘累加要按各自的规则解释 <code>VL</code>。LSU 依据元素索引判断哪些字节可访问，计算侧另按列数检查配置。设 <code>KLEN=4</code>、<code>LMUL=1</code>，且 <code>VLMAX≥12</code>。用 <code>VL=11</code> 加载 tile，相关行宽也是四个存储元素时，加载可以搬两整行，再搬第三行的三个元素。同一个 <code>VL</code> 交给矩阵乘累加就落入保留配置。计算用 <code>NLEN = VL / (KLEN × LMUL)</code> 确定活跃输出列，商必须是整数。先前传输章节要求 <code>VL</code> 为行宽的倍数，#84 删去这条限制。#83 同时为计算写明整除条件，不满足时也没有规定必须报非法指令。<a href="https://github.com/riscv/integrated-matrix-extension/commit/e4f85ff4e26bc233f0930013a77b8b7177c39815">计算长度修订</a> · <a href="https://github.com/riscv/integrated-matrix-extension/commit/9360f0820d3bfb42a237a3f20702a9b1e7db1a68">传输长度修订</a></p>
+<div class="table-scroll compact" role="region" tabindex="0" aria-label="正文表格 6"><table>
 <thead>
 <tr>
 <th scope="col">操作</th>
@@ -526,19 +563,43 @@ tr:last-child td { border-bottom: none; }
 </tr>
 </tbody>
 </table>
-</div><p>例中的传输以 <code>vstart=0</code>、无掩码为前提。实际访问范围是 <code>[vstart, VL)</code> 中未屏蔽的元素。末行位于页边界时，只有活跃元素可能引发访存异常。验证可固定行宽四、<code>VL=11</code>，分别让第 10 号活跃元素和第 11 号尾元素落入不可访问页，检查两次访存轨迹和异常。换成非零 <code>vstart</code>，核对重启后不会访问较早元素。矩阵侧可用 <code>VL=8</code> 对比两列、用 <code>VL=12</code> 对比三列。对其余条件合法的 <code>VL=0</code>，检查 C 和 <code>fflags</code> 均保持。对保留配置的结果和陷阱形态不作跨实现断言。这些都是按草案拟定的回归。</p>
+</div><h4 id="ime-page-regression">本期回归 · 同一缺页地址落在活跃元素或尾元素</h4>
+<p>按工作稿快照 <code>e1a248f</code> 配一个支持 <code>KLEN=4</code> 的 DUT，令 <code>SEW=32</code>、<code>LMUL=1</code>、<code>VLMAX≥12</code>，确认写入后的 <code>VL=11</code>、<code>vstart=0</code>。使能向量和矩阵上下文，给目的寄存器 <code>v4</code> 各元素预写哨兵值。用无掩码的 <code>vmtl.v v4,(a0),x0</code>。默认 <code>LD=4</code>，按零起始索引，元素 i 的地址是 <code>base+4*i</code>。令 P 为页边界。前一页映射为可读，并填入按索引可区分的数据。P 所在页起初无有效映射。<a href="https://github.com/riscv/integrated-matrix-extension/blob/e1a248f/src/unpriv/integrated-matrix.adoc#L3738-L3815">工作稿中的地址公式与重启规则</a></p>
+<div class="table-scroll compact" role="region" tabindex="0" aria-label="正文表格 7"><table>
+<thead>
+<tr>
+<th scope="col">用例</th>
+<th scope="col" style="white-space:nowrap"><code>a0</code></th>
+<th scope="col">应观察到的架构结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A · 活跃元素跨页</td>
+<td style="white-space:nowrap"><code>P−40</code></td>
+<td>元素 10 地址为 P。发生 load page fault，<code>vstart=10</code></td>
+</tr>
+<tr>
+<td>B · 尾元素跨页</td>
+<td style="white-space:nowrap"><code>P−44</code></td>
+<td>元素 10 读 P−4。元素 11 对应 P，整条指令成功，<code>vstart=0</code>，尾部保持哨兵</td>
+</tr>
+</tbody>
+</table>
+</div><p>两次运行都核对 <code>vl</code> 仍为 11。A 补页后用原 <code>a0</code> 重新执行，保持异常留下的 <code>vstart=10</code>。用元素索引核对读请求与目的寄存器写回。重启只处理元素 10，完成后 <code>vstart=0</code>，元素 0 至 9 的目的值与重启前相同。B 检查元素 0 至 10 等于内存输入，索引 11 及以后保持哨兵，无来自尾元素的架构访存或异常。总线请求数可能受 cache-line 合并和预取影响，逐元素轨迹应从指令或 LSU 的元素级监视器取得。</p>
+<p>矩阵计算侧另用 <code>VL=8</code> 比对两列 C，用 <code>VL=12</code> 比对三列。对其他条件合法的 <code>VL=0</code>，检查 C 和 <code>fflags</code> 均保持。计算的 <code>VL=11</code> 属于保留配置，跨实现验证只覆盖合法配置的结果。这是本刊按工作稿拟定的用例，本刊已按草案公式检查两个地址及重启索引。DUT 或正式参考模型仍待验证。</p>
 <p>同批 #85 规定浮点参考模型更新每个活跃 C 元素的顺序。每个元素从指令前的 C 值开始，按 group 起始的逻辑 K 索引递增更新。各组可以提前计算，但每次更新要用前一组舍入后的累加器，结果位与累计 <code>fflags</code> 都要与规定顺序一致。即使选 <code>rnd=xct</code>，组的贡献值可以保留内部精度，组间累加仍按 <code>frm</code> 更新并舍入。本刊手算例用 FP32、RNE、初始值 <code>2^24</code>，两组贡献依次为 <code>+1</code>、<code>−2^24</code>，顺序执行得 0，交换两组得 1。可把这两个贡献放在相邻逻辑 K 组，检查向量分条或跨 LMUL 步进时的归并顺序。<a href="https://github.com/riscv/integrated-matrix-extension/commit/f40ef06f8579f10efdff7f16e2f45f6c9a86a0a2">浮点 group 顺序修订</a></p>
 <p>修订 #90 允许 masked tile store 的 <code>vs3</code> 覆盖 <code>v0</code>，这时数据和掩码读同一个 <code>v0</code>。如果 <code>m16</code> 累加器占用 <code>v0–v15</code>，程序需要独立的列掩码时，应把累加器放到 <code>v16–v31</code>。masked tile load 的目的组、以及用 <code>v0</code> 传微缩放参数的乘累加目的组仍受各自的重叠规则约束。#91 规定 C 与 A 或 B 的寄存器组重叠时行为未指定，C/C++ intrinsic 传的是值，分配器需要保证实际组不重叠，必要时插入复制。这些规则以本期工作稿为准。<a href="https://github.com/riscv/integrated-matrix-extension/commit/b5764d05b466f9fb36d328a3fe4b7c817f3e8e97">masked store 重叠修订</a> · <a href="https://github.com/riscv/integrated-matrix-extension/commit/46982ddd19f19862da3456c6086c3da768b3a61c">C 与输入重叠修订</a></p>
 <h3 id="entry-04">LLVM 让 select 型浮点 min/max 归约遇到 NaN 或符号零时回到标量</h3>
 <p><em>开源合入 · LLVM Loop Vectorizer · Florian Hahn · 2026-11-26 · <code>d0e6a4c7e9</code> 已入主干。</em></p>
 <p>考虑循环里的 <code>a = a &gt; x ? a : x</code>。若 <code>a</code> 起初是 <code>+0.0</code>，输入 <code>-0.0</code>、<code>-1.0</code>，两种零比较相等，第一步选中右操作数 <code>-0.0</code>，第二步保留它。再把第一项换成 NaN，第一步的有序比较返回假并选中 NaN，第二步又用 <code>-1.0</code> 替换它。分 lane 归约若交换操作数组合的顺序，就可能改变这些可见结果。旧的快速路径要求适用的 <code>nnan</code>、<code>nsz</code> 条件。本次为缺少这些标志的 select 型识别出独立的 VPlan 归约种类。<a href="https://github.com/llvm/llvm-project/commit/d0e6a4c7e939f9272dfb2aa1b76889a20d3ceb88">合入记录和差分</a></p>
 <p>向量迭代检查新输入，用 unordered 自比较找 NaN，再把元素按位解释成等宽整数，找需要回退的符号零。起始常量为 <code>-0.0</code> 时检查 <code>+0.0</code>，其他非 NaN 常量检查 <code>-0.0</code>。一旦有一 lane 命中，后续归约用这一批开始时的归约状态，由标量循环从这批元素起按原顺序执行。本路径要求 IEEE 类型、IEEE 非规格化数处理和非 NaN 常量起始值。代码还以 select 自己的 fast-math 标志为准，避免把比较指令上的 <code>nsz</code> 带到 select 的结果。<a href="https://github.com/llvm/llvm-project/blob/d0e6a4c7e939f9272dfb2aa1b76889a20d3ceb88/llvm/lib/Transforms/Vectorize/VPlanConstruction.cpp#L1864">VPlan 实现</a></p>
-<p>维护者给出 Opus 中实际可触发矢量化的例子。仓库回归核对生成的 IR 和计划，涵盖负零起始值、交错以及折叠尾部等情形。原变更未给出实机吞吐提升。做编译器与向量单元联测时，可分别将 NaN 和异号零放在向量段的第一个和最后一个元素，再放进有效及被屏蔽的尾部 lane，固定向量宽度与目标配置，对照标量结果分类，零用位模式比较。同时单独测正常数据、低频回退和每批回退时的开销。<a href="https://github.com/llvm/llvm-project/pull/243462">PR 说明</a> · <a href="https://github.com/llvm/llvm-project/blob/d0e6a4c7e939f9272dfb2aa1b76889a20d3ceb88/llvm/test/Transforms/LoopVectorize/fmin-without-fast-math-flags.ll">负零回归</a> · <a href="https://github.com/llvm/llvm-project/blob/d0e6a4c7e939f9272dfb2aa1b76889a20d3ceb88/llvm/test/Transforms/LoopVectorize/fmax-select-without-fast-math-flags-tail-folding.ll">尾部折叠回归</a></p>
+<p>维护者给出 Opus 中实际可触发矢量化的例子。仓库回归核对生成的 IR 和计划，涵盖负零起始值、交错以及折叠尾部等情形。原变更未给出实机吞吐提升。做编译器与向量单元联测时，可分别将 NaN 和异号零放在向量段的第一个和最后一个元素，并分别覆盖有效与被屏蔽的尾部 lane，固定向量宽度与目标配置，对照标量结果分类，零用位模式比较。同时单独测正常数据、低频回退和每批回退时的开销。<a href="https://github.com/llvm/llvm-project/pull/243462">PR 说明</a> · <a href="https://github.com/llvm/llvm-project/blob/d0e6a4c7e939f9272dfb2aa1b76889a20d3ceb88/llvm/test/Transforms/LoopVectorize/fmin-without-fast-math-flags.ll">负零回归</a> · <a href="https://github.com/llvm/llvm-project/blob/d0e6a4c7e939f9272dfb2aa1b76889a20d3ceb88/llvm/test/Transforms/LoopVectorize/fmax-select-without-fast-math-flags-tail-folding.ll">尾部折叠回归</a></p>
 <h2 id="patents">专利</h2>
 <h3 id="entry-05">BTB 查不到分支时，先向上级缓存取这条指令</h3>
 <p>美国授权专利｜Microsoft Technology Licensing, LLC｜US12809634B2，2026-11-24 授权｜美国申请及同族所列优先权日 2022-12-16｜申请 US18/083,185 于 2024-06-20 以 US20240201998A1 公开。英文原题 <em>Performing storage-free instruction cache hit prediction in a processor</em>。<a href="https://patentsgazette.uspto.gov/week47/OG/html/1552-4/US12809634-20261124.html">USPTO 官方公报</a> · <a href="https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/12809634">授权原件</a> · <a href="https://patents.google.com/patent/US20240201998A1/en">申请公开文本及同族</a>。</p>
 <p>设分支预测器用指令地址 <code>P</code> 查分支目标缓冲器（BTB），没有找到记录。同一地址的指令字节可能也不在 L1 指令缓存（L1I），例如处理器刚切入一段冷代码。按需路径要等 L1I 报告未命中才会向上级缓存取指。在授权项 1 中，预测电路直接复用 BTB 查询结果，为 <code>P</code> 生成请求，预取器向上级缓存取回数据并填入指令缓存。该预取请求跳过向指令缓存读取这条指令的步骤。请求里的地址对应正在查询 BTB 的那条指令，未命中时即使没有分支目标地址也可发出请求。</p>
-<div class="table-scroll compact" role="region" tabindex="0" aria-label="正文表格 6"><table>
+<div class="table-scroll compact" role="region" tabindex="0" aria-label="正文表格 8"><table>
 <thead>
 <tr>
 <th scope="col">原件中的位置</th>
@@ -560,20 +621,21 @@ tr:last-child td { border-bottom: none; }
 </tr>
 </tbody>
 </table>
-</div><p>流程表按授权原件重绘，访问和请求编号来自 PDF 第 4 页，权利要求见第 15 页。<a href="https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/12809634#page=4">授权原件图 2 与权利要求 1–7</a>项 4 在检测到第二条指令的指令缓存未命中后比较该级的命中数除以未命中数，超过阈值才发送第二个预取请求。原文把比较值称作 miss-rate threshold，比值实际写的是 <code>H/M</code>。例如同样采样十次，<code>H=8, M=2</code> 算出 4，<code>H=2, M=8</code> 算出 0.25。这两个数与常见的未命中占比排列相反。实现阈值或复核专利时应先写明公式、分母为零的处理以及计数更新与比较的顺序。</p>
+</div><p>流程表按授权原件重绘，访问和请求编号来自 PDF 第 4 页，权利要求见第 15 页。<a href="https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/12809634#page=4">授权原件图 2 与权利要求 1–7</a></p>
+<p>项 4 在检测到第二条指令的指令缓存未命中后比较该级的命中数除以未命中数，超过阈值才发送第二个预取请求。原文把比较值称作 miss-rate threshold，比值实际写的是 <code>H/M</code>。例如同样采样十次，<code>H=8, M=2</code> 算出 4，<code>H=2, M=8</code> 算出 0.25。这两个数与常见的未命中占比排列相反。实现阈值或复核专利时应先写明公式、分母为零的处理以及计数更新与比较的顺序。</p>
 <p>原件所称的 storage-free 指基础路径复用 BTB 的命中信息，无需维护按指令索引的额外元数据。带阈值的变体仍然有按层计数器。BTB 和 L1I 的容量、替换规则和索引各有差异，BTB 记录被挤掉时，指令行仍可能在 L1I。原件给出了电路和流程，未披露这一路径的准确率、性能数据或已采用的芯片型号。</p>
 <p>可以先在仿真里固定 <code>P</code> 和取指序列，分别构造「BTB 全失、L1I 缺行、L2 有行」「BTB 全失、L1I 已有行」「首级 BTB 失、后级命中」三种初始状态。第一种记录预取请求与按需请求抵达 L2 的时间，检查首个请求何时发出、回填能提前几拍。第二种统计重复的 L2 访问和回填端口占用，检查同地址的按需取指是否受阻。第三种给多级 BTB 的全失条件做负例，断言不从请求 142 这条路径发预取。计数器变体可单独做阈值等于、刚超过和清零后的边界用例。这些是本刊建议的验证，尚无独立实测结果。</p>
 <h2 id="ai">AI 工程实践</h2>
 <h3 id="entry-06">AI 辅助办公｜用邮件、旧演示稿和定价资料起草新服务提案</h3>
 <p>Logicalis US 在 11 月 23 日发布的内部试点复盘中介绍了 Reyna Patel 的做法。她为新的项目管理服务准备上市材料，所需内容分散在邮件、SharePoint、定价资料和过去的演示稿里。她让 Microsoft 365 Copilot 从这些材料组装一份提案和推介策略，再由她自己打磨推介内容。发布方称助手在一分钟内完成组装。这个时间只对应生成环节，原文未披露人工修改耗时、所用提示词或逐项核对流程。<a href="https://www.us.logicalis.com/insights/26-11-23-5-Real-World-Copilot-Use-Cases-from-Inside-Logicalis-Acceptable-AI-Risk-Changes-Governance">Logicalis US 团队复盘</a></p>
-<p>沿用这个分工时，可以让 AI 先汇总材料，再请负责人用批准的价目表和最新服务范围审核草稿，尤其是准备写进提案的价格和交付承诺。这是本刊的复用建议。</p>
+<p>本刊建议沿用这个分工时，由 AI 先汇总材料，负责人再用批准的价目表和最新服务范围核对草稿里的价格和交付承诺。</p>
 <h3 id="entry-07">AI 辅助 RTL｜香山在训练拍重建 SC 偏置索引</h3>
 <p><em>公开提交 · 香山昆明湖 v3 · HuSipeng · 2026-11-24 · <code>d2ef79a58f</code> 已合入 <code>kunminghu-v3</code>。</em></p>
 <p>香山分支预测器的统计校正器 SC 在预测时使用 TAGE provider 饱和计数器。旧版把 bias 索引低位、TAGE 方向和计数器另存在 SC 元数据里，供分支随后解析、训练时使用。提交把训练侧的数据源改成该笔训练事务随附的 TAGE 元数据。训练第 t0 拍用 <code>providerTakenCtr.isPositive</code> 恢复方向，<code>t0_fire</code> 时将计数器送入 t1。t1 用计数器的 <code>isWeak</code>、<code>isPositive</code> 与随事务保存的 <code>tagePredValid</code> 重建 bias 索引低位。<code>tagePredValid</code> 在预测时就要记录，因为它同时取决于当时的 MBTB 预测有效性和 TAGE 使能。只检查 TAGE 元数据的 <code>hasProvider</code> 会漏掉这两个条件。默认配置每个元数据条目少 6 位。<a href="https://github.com/OpenXiangShan/XiangShan/commit/d2ef79a58f0bcd8555fe8d711d1aafd5d07c8579">固定提交</a> · <a href="https://github.com/OpenXiangShan/XiangShan/pull/6876">PR 说明</a></p>
 <p>提交注明 OpenAI Codex（GPT‑6）协助实现和验证，列出 Mill、Verilator，公开记录没有给出提示词、完整测试矩阵或综合面积。移植这类改动时，可以先给 AI 两版元数据定义和逐拍等价条件，再人工核对每个比较采样的是哪笔预测。本刊建议在同一条预测与训练轨迹上并跑两版，覆盖 provider 无效、弱计数、强计数、MBTB 无命中，以及预测和训练之间发生 TAGE 使能变化。按 <code>t0_fire</code> 的事务对齐，分别比较 t0 写资格和 t1 实际写操作的 bank、低位偏置索引、训练方向与有效位。如果只比较最终预测方向，错写 bias 项可能要过许多训练事务才会显现。</p>
 <h3 id="entry-08">AI 辅助处理器架构设计｜先用 RTL 活动计数校准快模型</h3>
 <p>Architect Labs 在 11 月 18 日公开 Frostbite 设计复盘。第 002 期曾把它收为线索，本期用其中的活动计数拟合方法设计一组四 tile 对照。它把程序表示为 interaction net，即可以在局部成对改写的节点图。放到多个 tile 上运行时，工作如何分布、消息过几跳、tile 何时休眠都会改变功耗。如果快模型只计算执行节点数，一项减少图改写却多发很多 flit 的改动可能被错误选中。Frostbite 团队最初的 Arcmodel 在个别情况下与物理相关的 RTL 功耗估计相差近 250%。团队让 AI 对照热点和契约中定义的计数，采用 SRAM 读写、操作数、收发 flit、credit 返回及 frame miss 等活动拟合功耗，再拿 RTL 检查。复盘称后续误差进入约 1%–5% 区间，比较双方都是流片前的功耗估计。<a href="https://architectlabs.com/blog/frostbite">Architect Labs 设计复盘</a></p>
-<p>该团队用 ASL 契约约束 ISA、可执行模型、RTL 和验证。AI 提出的改动需要过契约检查、快模型试算、RTL 实现和功耗评估，团队报告四轮搜索和最终消融合计尝试 58 项、保留 37 项。若要评估四 tile 互连的时钟门控，先把事件定义和两套计数绑定到同一设计版本。固定拓扑、队列、频率和交换工作总量，请 AI 草拟两条轨迹和预计计数。第一条径直交给邻居，第二条绕经多个 tile 再回复。人工核对发出与被接收的 flit、credit 守恒、队列排空周期及每 tile 的空闲拍。再用两组输入分别看快模型排序是否与 RTL 活动估计一致。若预测只在用于拟合的那组准确，把改动留给 RTL 复测。这组四 tile 检查是本刊推演。<a href="https://architectlabs.com/blog/frostbite">团队披露的校准和迭代</a></p>
+<p>该团队用 ASL 契约约束 ISA、可执行模型、RTL 和验证。AI 提出的改动需要过契约检查、快模型试算、RTL 实现和功耗评估，团队报告四轮搜索和最终消融合计尝试 58 项、保留 37 项。若要评估四 tile 互连的时钟门控，先把事件定义和两套计数绑定到同一设计版本。固定拓扑、队列、频率和交换工作总量，请 AI 草拟两条轨迹和预计计数。第一条径直交给邻居，第二条绕经多个 tile 再回复。人工核对发出与被接收的 flit、credit 守恒、队列排空周期及每 tile 的空闲拍。再用两组输入分别看快模型排序是否与 RTL 活动估计一致。若快模型只在拟合用的轨迹上给出正确排序，就用 RTL 复测另一条轨迹再决定是否合入。这组四 tile 检查是本刊推演。<a href="https://architectlabs.com/blog/frostbite">团队披露的校准和迭代</a></p>
 <h2 id="appendix">线索附录</h2>
 <details>
 <summary>展开线索和历史补充</summary>
@@ -583,40 +645,59 @@ tr:last-child td { border-bottom: none; }
   <span id="appendix-status" aria-live="polite"></span>
 </div>
 <ul>
-<li>CPU-Eval · 11 月 25 日 arXiv 公告。 评估模型生成 CPU RTL 的表现，作者报告已被 DATE 2027 接收。<a href="https://arxiv.org/abs/2611.32405v1">预印本 2611.32405v1</a></li>
-<li>NEVA · 11 月 26 日 arXiv 公告。 用自然语言描述迭代微架构与验证。<a href="https://arxiv.org/abs/2611.33346v1">预印本 2611.33346v1</a></li>
-<li>L2C2 · 11 月 26 日 arXiv 公告。 把稀疏注意力分给多个 chiplet，作者报告已被 ICCAD 2026 接收。<a href="https://arxiv.org/abs/2611.33691v1">预印本 2611.33691v1</a></li>
-<li>RVV 块量化和 K/V 驻留 · 11 月 25 日 arXiv 公告。 原生量化块遍历与 K/V 片上驻留，摘要提到按两种方向提供读取视图。<a href="https://arxiv.org/abs/2611.31937v1">预印本 2611.31937v1</a></li>
-<li>稀疏流扩展 · 11 月 23 日 arXiv 公告。 博士论文整理 affine、间接流及稀疏张量交并流，以及在 2.5D RISC-V 实物上的评估。该日期对应预印本公告。<a href="https://arxiv.org/abs/2611.26939v1">预印本 2611.26939v1</a></li>
-<li>AMD AOCL 6.0 · 11 月 19 日历史补充。 AMD 技术文列出 Zen 6 平台和库基准配置，供核查核数、SMT 与缓存条件。<a href="https://www.amd.com/en/developer/resources/technical-articles/2026/aocl-6-0-tuned-for-amd-epyc-cpus.html">AMD 调优披露</a></li>
+<li>KernelShift · 11 月 24 日 arXiv 公告。项目公开内核、负载和专家代码基线，可逐个核查 Neon、SVE、SVE2、SME2 下 AI 生成内核慢在哪里。如果要判断 tile 路径何时值得用，可在同时支持两条路径的机器上，固定编译器、数据类型和缓存条件，扫同一组小矩阵形状，分别计入和排除打包与 streaming mode 切换。这个同平台对照是本刊建议，项目的跨平台得分需按各自基线读。<a href="https://arxiv.org/abs/2611.29590v1">预印本 2611.29590v1</a> · <a href="https://cmu-l3.github.io/kernel-shift/">作者项目与制品</a></li>
+<li>跨期跟踪 · <a href="#ime-page-regression">IME 部分行访问</a>。等待后续规范版本改变这条访问规则，或参考模型或官方测试提供等价用例。届时用本文 A/B 两组输入对照新证据。<a href="https://github.com/riscv/integrated-matrix-extension/releases">工作稿发布记录</a></li>
+<li>跨期跟踪 · <a href="#entry-02">GPS 提示错位</a>。等待作者公开可跑制品，或出现固定提示表、刻意挪动访存转折的公开对照。届时比较分段 IPC 与提示错位的位置。<a href="https://arxiv.org/abs/2611.33859">预印本版本页</a></li>
+<li>CPU-Eval · 11 月 25 日 arXiv 公告。评估模型生成 CPU RTL 的表现，作者报告已被 DATE 2027 接收。<a href="https://arxiv.org/abs/2611.32405v1">预印本 2611.32405v1</a></li>
+<li>NEVA · 11 月 26 日 arXiv 公告。用自然语言描述迭代微架构与验证。<a href="https://arxiv.org/abs/2611.33346v1">预印本 2611.33346v1</a></li>
+<li>L2C2 · 11 月 26 日 arXiv 公告。把稀疏注意力分给多个 chiplet，作者报告已被 ICCAD 2026 接收。<a href="https://arxiv.org/abs/2611.33691v1">预印本 2611.33691v1</a></li>
+<li>RVV 块量化和 K/V 驻留 · 11 月 25 日 arXiv 公告。原生量化块遍历与 K/V 片上驻留，摘要提到按两种方向提供读取视图。<a href="https://arxiv.org/abs/2611.31937v1">预印本 2611.31937v1</a></li>
+<li>稀疏流扩展 · 11 月 23 日 arXiv 公告。博士论文整理 affine、间接流及稀疏张量交并流，以及在 2.5D RISC-V 实物上的评估。该日期对应预印本公告。<a href="https://arxiv.org/abs/2611.26939v1">预印本 2611.26939v1</a></li>
+<li>AMD AOCL 6.0 · 11 月 19 日历史补充。AMD 技术文列出 Zen 6 平台和库基准配置，供核查核数、SMT 与缓存条件。<a href="https://www.amd.com/en/developer/resources/technical-articles/2026/aocl-6-0-tuned-for-amd-epyc-cpus.html">AMD 调优披露</a></li>
 </ul>
 </details>
 <h2 id="vendor">厂商公开动态</h2>
 <h3 id="entry-09">AMD 在 MI355X 上按负载选择 MoE 专家布局</h3>
 <p>AMD 于 11 月 25 日披露 TokenSpeed 的两套 Muse Spark Open MXFP4 配置。每个 token 选八个专家，专家并行把完整专家分布到不同 GPU，路由时发出 token、计算后再收回结果。八卡的延迟优先配置把每个专家的中间维度切成八份，每张卡计算部分输出，然后做 all-reduce。四卡配置则各持有 64 个完整专家，面向高并发下较大的权重读取批次。把八卡配置用在预填充时，AMD 让 reduce-scatter 把 token 归到各自的 GPU，减少每张卡重复归并整批输出的工作。<a href="https://www.amd.com/en/developer/resources/technical-articles/2026/advancing-muse-spark-open-agentic-inference-on-amd-gpus-with-tok.html">AMD 技术披露</a></p>
-<p>SemiAnalysis 于 11 月 25 日公开 InferenceX AgentX 的两套测量结果。交互速度以整条响应 token 间延迟的 P90 倒数计算，总吞吐包含输入和输出。两个测点使用不同并发和 GPU 数，代表两套部署选择。对照的服务参数和专家放置也有差异，吞吐评估使用参考曲线合成的草稿接受率。<a href="https://github.com/SemiAnalysisAI/InferenceX/pull/5211">公开测试配方与固定包版本</a> · <a href="https://inferencex.semianalysis.com/infx/inference/muse-spark-open">模型结果页</a></p>
-<div class="table-scroll compact" role="region" tabindex="0" aria-label="正文表格 7"><table>
+<p>11 月 25 日的 InferenceX 快照给出了同 MI355X 卡数、同并发和同 AgentX 回放负载的对照。SGLang 在 11 月 11 日运行，TokenSpeed 在 11 月 25 日运行。两套配方设置仍有差异，尤其八卡的专家布局分别为 EP8 和 EP1，吞吐评估使用参考曲线合成的草稿接受率。P90 token 间延迟统计整条响应内的 token 间隔，其倒数是交互速度。每卡总吞吐同时计入输入和输出。<a href="https://github.com/SemiAnalysisAI/InferenceX/pull/5211">公开测试配方与固定包版本</a> · <a href="https://inferencex.semianalysis.com/infx/inference/muse-spark-open">模型结果页</a> · <a href="https://inferencex.semianalysis.com/api/v1/benchmarks?date=2026-11-25&amp;exact=false&amp;model=Muse-Spark-Open">11 月 25 日数据快照</a></p>
+<div class="table-scroll compact" role="region" tabindex="0" aria-label="正文表格 9"><table>
 <thead>
 <tr>
-<th scope="col">MI355X · 并发</th>
-<th style="text-align: right;" scope="col">交互速度</th>
-<th style="text-align: right;" scope="col">总吞吐 / GPU</th>
+<th scope="col">同卡数、同并发测点</th>
+<th style="white-space:nowrap" scope="col">SGLang</th>
+<th style="white-space:nowrap" scope="col">TokenSpeed</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>八卡 · 10</td>
-<td style="text-align: right;">485 输出 token/s/用户</td>
-<td style="text-align: right;">—</td>
+<td>四卡并发 40 · P90 token 间延迟</td>
+<td style="white-space:nowrap">13.79 ms</td>
+<td style="white-space:nowrap">12.74 ms</td>
 </tr>
 <tr>
-<td>四卡 · 40</td>
-<td style="text-align: right;">79 输出 token/s/用户</td>
-<td style="text-align: right;">48,868 token/s</td>
+<td>四卡并发 40 · P90 首 token</td>
+<td style="white-space:nowrap">2.41 s</td>
+<td style="white-space:nowrap">6.46 s</td>
+</tr>
+<tr>
+<td>四卡并发 40 · 总 token/s/GPU</td>
+<td style="white-space:nowrap">48,418</td>
+<td style="white-space:nowrap">48,868</td>
+</tr>
+<tr>
+<td>八卡并发 10 · P90 token 间延迟</td>
+<td style="white-space:nowrap">2.68 ms</td>
+<td style="white-space:nowrap">2.06 ms</td>
+</tr>
+<tr>
+<td>八卡并发 10 · P90 首 token</td>
+<td style="white-space:nowrap">6.12 s</td>
+<td style="white-space:nowrap">5.36 s</td>
 </tr>
 </tbody>
 </table>
-</div><p>比较自有推理服务时，可固定 GPU 数、模型版本、KV 前缀命中和请求到达顺序，同时读首 token 时间与 P90 token 间延迟。这样能看出改动是缩短了 decode 步，还是把等待移到了请求队列。首次四卡并发 28 的运行跨过 UTC 午夜。系统提示中的日期改变，原有缓存上下文随之失效，所以公布点采用第二次运行。做相同的重放时，要把系统提示中随时间变动的字段和缓存命中一起记录。<a href="https://www.amd.com/en/developer/resources/technical-articles/2026/advancing-muse-spark-open-agentic-inference-on-amd-gpus-with-tok.html">测量口径与重试说明</a></p>
+</div><p>四卡并发 40 时，按 P90 token 间延迟的倒数算，TokenSpeed 的交互速度高约 8%，P90 首 token 时间从 2.41 秒升到 6.46 秒。部署时用 6.46 秒对照首 token SLA，再评估生成开始后的改善是否值得。AMD 披露的六个同卡数、同并发测点中，TokenSpeed 的交互速度高 2.5%–30%，每卡总吞吐高 0.5%–13%。<a href="https://www.amd.com/en/developer/resources/technical-articles/2026/advancing-muse-spark-open-agentic-inference-on-amd-gpus-with-tok.html">AMD 测量口径</a></p>
+<p>比较自有推理服务时，可固定 GPU 数、模型版本、KV 前缀命中和请求到达顺序，同时读首 token 时间与 P90 token 间延迟。这样能看出改动是缩短了 decode 步，还是把等待移到了请求队列。首次四卡并发 28 的运行跨过 UTC 午夜。系统提示中的日期改变，原有缓存上下文随之失效，所以公布点采用第二次运行。做相同的重放时，要把系统提示中随时间变动的字段和缓存命中一起记录。<a href="https://www.amd.com/en/developer/resources/technical-articles/2026/advancing-muse-spark-open-agentic-inference-on-amd-gpus-with-tok.html">测量口径与重试说明</a></p>
     </article>
   </main>
   <footer class="footer">
@@ -643,7 +724,7 @@ tr:last-child td { border-bottom: none; }
       });
     }
 
-    const chapters = Array.from(document.querySelectorAll('.contents a[href^="#"]'))
+    const chapters = Array.from(document.querySelectorAll('.contents > ul:first-of-type a[href^="#"]'))
       .map(link => ({ link, section: document.getElementById(decodeURIComponent(link.hash.slice(1))) }))
       .filter(chapter => chapter.section);
     if (chapters.length) {
