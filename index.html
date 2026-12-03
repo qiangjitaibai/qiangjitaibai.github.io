@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="羟基太白的处理器架构与矢量设计周刊。查看最新一期和往期归档。">
+  <meta name="description" content="羟基太白的 AI摸鱼日报、处理器架构与矢量设计周刊，以及自我介绍。">
   <meta name="theme-color" content="#f5f3eb">
-  <title>处理器架构与矢量设计周刊 · 羟基太白</title>
+  <title>羟基太白 · 日刊、周刊与自我介绍</title>
   <link rel="stylesheet" href="/site.css">
   <style>
     h1 span { display: block; }
@@ -95,8 +95,9 @@
     <a class="wordmark" href="/">羟基太白</a>
     <nav aria-label="站点导航">
       <ul>
-        <li><a href="#weekly">周刊</a></li>
-        <li><a href="/about/">自我简介</a></li>
+        <li id="daily-nav"><a href="#daily">日刊</a></li>
+        <li id="weekly-nav"><a href="#weekly">周刊</a></li>
+        <li><a href="/about/">自我介绍</a></li>
         <li><a href="#guestbook">留言板</a></li>
       </ul>
     </nav>
@@ -105,8 +106,8 @@
   <main class="wrap" id="main">
     <div class="hero">
       <div>
-        <h1><span>处理器架构与</span><span>矢量设计周刊</span></h1>
-        <p class="intro">论文、开源项目、架构规范、专利与 AI 工程实践。</p>
+        <h1>羟基太白</h1>
+        <p class="intro">AI 新玩法看日刊，处理器架构与矢量设计看周刊。</p>
       </div>
       <div class="diagram" aria-hidden="true">
         <div class="lanes">
@@ -116,6 +117,20 @@
         </div>
       </div>
     </div>
+
+    <section class="section" id="daily" aria-labelledby="daily-title">
+      <h2 id="daily-title">日刊</h2>
+      <div class="section-body">
+        <div class="latest">
+          <!-- DAILY-LATEST:START -->
+          <p class="edition">AI摸鱼日报 · 试刊号 <span aria-hidden="true">·</span> <time datetime="2026-12-03">2026-12-03</time></p>
+          <p class="summary">OpenClaw 的新工具组织方式、能对比前后变化的设计 Skill，以及让编码 Agent 交接时带上验证证据。</p>
+          <a class="read" href="/daily/issues/2026-12-03.html">阅读本期 <span aria-hidden="true">↗</span></a>
+          <!-- DAILY-LATEST:END -->
+        </div>
+        <a class="text-link archive-link" href="/daily/">往期日刊 <span aria-hidden="true">↗</span></a>
+      </div>
+    </section>
 
     <section class="section" id="weekly" aria-labelledby="weekly-title">
       <h2 id="weekly-title">周刊</h2>
@@ -128,6 +143,14 @@
             <!-- WEEKLY-LATEST:END -->
         </div>
         <a class="text-link archive-link" href="/weekly/">往期周刊 <span aria-hidden="true">↗</span></a>
+      </div>
+    </section>
+
+    <section class="section" id="about" aria-labelledby="about-title">
+      <h2 id="about-title">自我介绍</h2>
+      <div class="section-body">
+        <p class="summary">了解羟基太白的经历和关注方向。</p>
+        <a class="text-link archive-link" href="/about/">查看自我介绍 <span aria-hidden="true">↗</span></a>
       </div>
     </section>
 
@@ -154,5 +177,18 @@
       </div>
     </section>
   </main>
+  <script>
+    (() => {
+      const today = new Intl.DateTimeFormat('sv-SE', {
+        timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit'
+      }).format(new Date());
+      const weekly = document.getElementById('weekly');
+      const daily = document.getElementById('daily');
+      if (weekly.querySelector('.latest time')?.dateTime !== today) return;
+      daily.before(weekly);
+      const dailyLink = document.getElementById('daily-nav');
+      dailyLink.before(document.getElementById('weekly-nav'));
+    })();
+  </script>
 </body>
 </html>
