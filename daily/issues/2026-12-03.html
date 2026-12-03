@@ -13,6 +13,7 @@
     .daily-copy li { margin: .7rem 0 1rem; }
     .daily-copy h2 { margin-top: 1.75rem; }
     .daily-copy p { margin: .45rem 0 .75rem; }
+    .daily-copy pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; border: 1px solid var(--rule); }
   </style>
 </head>
 <body>
@@ -22,18 +23,39 @@
     <nav aria-label="站点导航"><ul><li><a href="/daily/">日刊</a></li><li><a href="/weekly/">周刊</a></li><li><a href="/about/">自我介绍</a></li></ul></nav>
   </header>
   <main class="wrap daily-copy" id="main">
-    <div class="hero"><h1>AI摸鱼日报 · 试刊号</h1><p class="intro"><time datetime="2026-12-03">2026-12-03</time> · 今日主题：Agent 怎么交接，Skill 怎么复查</p></div>
-    <ol>
-      <li><strong>OpenClaw v2026.12.1：工具多了，可以按需找。</strong>
-        <p>12 月 2 日发布。Tool Search 让助手按任务查找工具，而不是一开始就把所有工具说明放进上下文；Templates 则便于分享助手配置。更适合先在装了多个插件的测试环境里试，而不是直接换掉日常配置。<a href="https://github.com/openclaw/openclaw/releases/tag/v2026.12.1">版本说明</a> · <a href="https://github.com/openclaw/openclaw/blob/main/docs/tools/tool-search.md">Tool Search 文档</a></p></li>
-      <li><strong>设计 Skill：Paul Bakaus 的 Impeccable 开始对比复查结果。</strong>
-        <p>Skill 4.13.0 能对同一页面的两次点评列出变化。做网页时可以先评一遍，再只改几个问题，复查时直接看哪些消失、哪些仍在。<a href="https://github.com/pbakaus/impeccable/releases/tag/skill-v4.13.0">作者发布记录</a></p></li>
-      <li><strong>开源新分享：Be4fter 把编码 Agent 的交接和验收放在本地。</strong>
-        <p>维护者近期展示了怎样用 Git 检查点恢复单个文件、用验收项和证据交接任务。这是值得试的新分享，不等于项目今天才发布。<a href="https://github.com/timeqx/Be4fter">项目仓库</a></p></li>
-    </ol>
-    <p>本期没找到能核实原帖和热度的 X 技巧，所以 Skill 条目直接引用作者的发布记录。</p>
-    <section aria-labelledby="tip"><h2 id="tip">实战建议</h2>
-    <p>挑一个小改动，让 Codex 实现、Qoder 只读复核。交接只给三样：验收条件、改动文件、可重跑的测试命令。让复核者先找反例，再给结论，比让两个 Agent 各写一遍更容易看出遗漏。做 RTL 时，可以先用“持续背压下不能丢请求”这一条试。</p></section>
+    <div class="hero"><h1>AI摸鱼日报 · 试刊号</h1><p class="intro"><time datetime="2026-12-03">2026-12-03</time> · 别让两个 AI 都写代码：一个实现，一个找反例</p></div>
+    <p><strong>今天建议试什么：</strong>让 Codex 负责实现，让 Qoder 在独立会话里只读复核。不要问第二个 AI「第一个写得对不对」，而是让它找一条能推翻结论的输入序列。用一个小型 ready/valid FIFO 练手，不用装新的协作框架。</p>
+
+    <section aria-labelledby="why">
+      <h2 id="why">为什么这样分工</h2>
+      <p>两个 AI 各写一遍，最后往往只剩两份实现要审。更有用的是把工作拆成两种：第一个给出改动和可重跑的证据；第二个独立检查验收条件和证据有没有漏洞。先别给 reviewer 看「所有测试已通过」的叙述，避免它顺着第一个 AI 的结论想。</p>
+    </section>
+
+    <section aria-labelledby="exercise">
+      <h2 id="exercise">用一个 FIFO 跑一遍</h2>
+      <ol>
+        <li><strong>先定验收条件。</strong>只在输入端 <code>valid &amp;&amp; ready</code> 时记入账，只在输出端握手时记出账。背压期间输出的 <code>valid</code> 和有效数据保持稳定；恢复后，已接受的请求按顺序恰好交付一次。先写清复位是否清空队列；队列满时能否同拍出入，以接口约定为准，不替设计擅自选。</li>
+        <li><strong>让 Codex 做最小改动并留下证据。</strong>给它一份公开或合成的实现，只改必要文件。要求给出补丁、实际运行过的测试、测试覆盖的边界和没验证的假设。测试台用独立的参考队列，不要直接拿 DUT 的内部计数器当判定依据。</li>
+        <li><strong>让 Qoder 专找反例。</strong>只给验收条款、提交差异和测试入口。先让它检查持续背压后恢复、FIFO 满边界上的同拍出入、以及约定允许的复位时机。没有运行测试就标「推断」；没找到反例就列出已审范围，不要写成「证明正确」。</li>
+        <li><strong>最后由人验收。</strong>把有用的反例固化成回归；如果怀疑现有测试只是在走流程，可在临时副本里故意引入「只要 valid 就出队」的错误，确认测试确实会失败，再回到正确版本重跑。</li>
+      </ol>
+    </section>
+
+    <section aria-labelledby="prompt">
+      <h2 id="prompt">可直接复制的复核提示词</h2>
+      <pre>你是独立的 RTL reviewer。只读，不改代码。
+按给定协议检查 diff 和测试。优先找背压恢复时的丢失、重复、乱序和输出不稳定。
+每个发现给出：文件与行号、最短逐拍输入序列、期望结果、实际结果或推断理由。
+区分「实际跑过」和「静态推断」。没找到时，说明已覆盖和仍未覆盖的条件。
+不要把下游永远不 ready 当成丢失；交付检查需要一个最终恢复 ready 的前提。</pre>
+    </section>
+
+    <section aria-labelledby="verify">
+      <h2 id="verify">怎样算这套方法有用</h2>
+      <p>最小样例：先接受 A、再接受 B，随后让输出端连续 3 拍不 ready，最后恢复。恢复期间观察到的输出握手序列应是 A、B，各一次；阻塞时不能把 A 换成 B。再加一个满边界测试，看 reviewer 是否找到了原测试没覆盖的同拍行为。至少得到一个可重跑的边界测试，才算值得保留这套流程。</p>
+      <p><strong>不适用：</strong>接口语义本身还没定时，先让两个 AI 各列待拍板的问题，不要让它们替你决定架构。这里是合成验收示例，不是对某个现成 RTL 实现的实测结论。</p>
+      <p><strong>延伸阅读：</strong><a href="https://github.com/timeqx/Be4fter">Be4fter</a> 展示了把验收条件和验证证据留在本地的另一种做法；先手动跑通，再考虑工具化。</p>
+    </section>
     <p><a href="/daily/">返回日刊归档</a></p>
   </main>
 </body>
