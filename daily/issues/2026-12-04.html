@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f3eb">
+  <title>AI摸鱼日报 · 2026-12-04</title>
+  <link rel="stylesheet" href="/site.css">
+  <style>
+    .daily-copy { max-width: 44rem; padding-bottom: 4rem; }
+    .daily-copy .hero { display: block; }
+    .daily-copy ol { padding-left: 1.5rem; }
+    .daily-copy li { margin: .7rem 0 1rem; }
+    .daily-copy h2 { margin-top: 1.75rem; }
+    .daily-copy p { margin: .45rem 0 .75rem; }
+    .daily-copy pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; border: 1px solid var(--rule); }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">跳至主要内容</a>
+  <header class="masthead wrap">
+    <a class="wordmark" href="/">首页</a>
+    <nav aria-label="站点导航"><ul><li><a href="/daily/">日刊</a></li><li><a href="/weekly/">周刊</a></li><li><a href="/about/">自我介绍</a></li></ul></nav>
+  </header>
+  <main class="wrap daily-copy" id="main">
+    <div class="hero"><h1>AI摸鱼日报</h1><p class="intro"><time datetime="2026-12-04">2026-12-04</time> · 两个 AI 没达成一致，补丁照样过了测试</p></div>
+    <section aria-labelledby="story-1"><h2 id="story-1">两个 AI 没达成一致，补丁照样过了测试</h2>
+      <p>11 月 24 日，Nuruddin Ahmed 拿 50 个真实开源项目问题做实验：Codex 写补丁，Claude 独立检查并跑测试。最有意思的是，在两种模型搭配里，有 18 次讨论结束时审查者还没点头，其中 16 个补丁却通过了基准测试。看同一套工具里的比较，Codex 单跑平均解决 44 题，加 Claude 复审是 46.5 题，但这个样本不能确定提升不是偶然，用量也高出不少。作者就是工具开发者，实验没测 Qoder。 <a href="https://dev.to/nuruddin_ahmed_0f2ff4cbf2/multi-ai-coding-i-had-one-model-review-anothers-code-on-50-real-issues-heres-what-it-bought-omo">作者复盘</a></p>
+    </section>
+    <section aria-labelledby="story-2"><h2 id="story-2">一句「你从哪知道的？」，救了半份演讲提纲</h2>
+      <p>11 月 9 日，Daniel Gwerzman 分享：Claude Code 写演讲提纲时，默认听众是 Python 开发者，半份提纲都围着这个前提转。Antigravity 追问出处，才发现是模型自己猜的。他现在让审查者把关键前提标清楚：是用户说的、材料支持的、模型推断的，还是不知道。有来源就指出来。 <a href="https://dev.to/gde/take-claude-code-above-average-let-antigravity-review-it-1f3g">作者原文</a></p>
+    </section>
+    <section aria-labelledby="story-3"><h2 id="story-3">让 Codex 给分享菜单喂五组数据，先找问题，不急着改</h2>
+      <p>12 月 1 日，JP Caparas 用 Codex 试了 Emil Kowalski 的 Break UI Skill。菜单在空名单、超长名单等五组数据下暴露出七个问题：比如两个同名的人，读屏软件会把他们念成一样的标签；太长的名字和邮箱则被截断。Caparas 拿到问题清单就停了，没有让 AI 一口气把它们改完。他也说明浏览器验证是自己做的，不是 Codex 做的。 <a href="https://news.sulat.com/2026/12/01/emil-kowalski-skills-workflows/">作者实测</a></p>
+    </section>
+    <section aria-labelledby="pick"><h2 id="pick">值得试的一步</h2>
+      <p>挑一个已有的小改动，让一个模型写，另一个只提最值得核实的一条异议，并附一个能跑的测试或具体反例。没有证据就记作待查，不把两个模型达成一致当成验收。</p>
+    </section>
+    <p><a href="/daily/">返回日刊归档</a></p>
+  </main>
+</body>
+</html>
