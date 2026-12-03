@@ -23,38 +23,20 @@
     <nav aria-label="站点导航"><ul><li><a href="/daily/">日刊</a></li><li><a href="/weekly/">周刊</a></li><li><a href="/about/">自我介绍</a></li></ul></nav>
   </header>
   <main class="wrap daily-copy" id="main">
-    <div class="hero"><h1>AI摸鱼日报 · 试刊号</h1><p class="intro"><time datetime="2026-12-03">2026-12-03</time> · 别让两个 AI 都写代码：一个实现，一个找反例</p></div>
-    <p><strong>今天建议试什么：</strong>让 Codex 负责实现，让 Qoder 在独立会话里只读复核。不要问第二个 AI「第一个写得对不对」，而是让它找一条能推翻结论的输入序列。用一个小型 ready/valid FIFO 练手，不用装新的协作框架。</p>
-
-    <section aria-labelledby="why">
-      <h2 id="why">为什么这样分工</h2>
-      <p>两个 AI 各写一遍，最后往往只剩两份实现要审。更有用的是把工作拆成两种：第一个给出改动和可重跑的证据；第二个独立检查验收条件和证据有没有漏洞。先别给 reviewer 看「所有测试已通过」的叙述，避免它顺着第一个 AI 的结论想。</p>
+    <div class="hero"><h1>AI摸鱼日报 · 试刊号</h1><p class="intro"><time datetime="2026-12-03">2026-12-03</time> · 三则真人经验：让 AI 读代码、写更新说明、动手调图</p></div>
+    <p>今天挑了三则公开分享。第一则是值得收藏的旧文，后两则来自 12 月 1 日的一场现场交流。</p>
+    <section aria-labelledby="simon"><h2 id="simon">详细分享：接手陌生代码，先让 AI 带你走一遍</h2>
+      <p>开发者 Simon Willison 做了一个放幻灯片的小程序。他没有只叫 Claude 简介项目，而是让它沿运行顺序写一份讲解：从哪里启动，点了下一页之后发生什么，以及每一步对应哪段源码。他用自己做的 Showboat 把源码片段和解释放在一份文档里，读的人可以回头核对。<a href="https://simonwillison.net/guides/agentic-engineering-patterns/linear-walkthroughs/">Simon 的原文和完整示例</a></p>
+      <p>有意思的是，他把 AI 当成带路的人，而不是替他读完的人。下次看到一个陌生的开源项目，不妨只问一个具体动作：「我点这里以后，代码按什么顺序走？」</p>
     </section>
-
-    <section aria-labelledby="exercise">
-      <h2 id="exercise">用一个 FIFO 跑一遍</h2>
-      <ol>
-        <li><strong>先定验收条件。</strong>只在输入端 <code>valid &amp;&amp; ready</code> 时记入账，只在输出端握手时记出账。背压期间输出的 <code>valid</code> 和有效数据保持稳定；恢复后，已接受的请求按顺序恰好交付一次。先写清复位是否清空队列；队列满时能否同拍出入，以接口约定为准，不替设计擅自选。</li>
-        <li><strong>让 Codex 做最小改动并留下证据。</strong>给它一份公开或合成的实现，只改必要文件。要求给出补丁、实际运行过的测试、测试覆盖的边界和没验证的假设。测试台用独立的参考队列，不要直接拿 DUT 的内部计数器当判定依据。</li>
-        <li><strong>让 Qoder 专找反例。</strong>只给验收条款、提交差异和测试入口。先让它检查持续背压后恢复、FIFO 满边界上的同拍出入、以及约定允许的复位时机。没有运行测试就标「推断」；没找到反例就列出已审范围，不要写成「证明正确」。</li>
-        <li><strong>最后由人验收。</strong>把有用的反例固化成回归；如果怀疑现有测试只是在走流程，可在临时副本里故意引入「只要 valid 就出队」的错误，确认测试确实会失败，再回到正确版本重跑。</li>
-      </ol>
+    <section aria-labelledby="matt"><h2 id="matt">一句话小妙招：让 AI 写更新说明，不让它负责发布</h2>
+      <p>spaCy 的共同作者 Matt Honnibal 在 12 月 1 日发布的节目里说，他的脚本先收集发布材料，把需要措辞的部分交给 AI 草拟，后续上传仍由脚本处理；他没有把发布权限交给 AI。可以只把最费脑的那一小步交出去，不必把整个流程一起交出去。<a href="https://howtousehermes.com/episode/2026-12-01-verification-driven-development-how-do-you-know-your-dlp5p6jzpn">节目原文与逐字稿</a></p>
     </section>
-
-    <section aria-labelledby="prompt">
-      <h2 id="prompt">可直接复制的复核提示词</h2>
-      <pre>你是独立的 RTL reviewer。只读，不改代码。
-按给定协议检查 diff 和测试。优先找背压恢复时的丢失、重复、乱序和输出不稳定。
-每个发现给出：文件与行号、最短逐拍输入序列、期望结果、实际结果或推断理由。
-区分「实际跑过」和「静态推断」。没找到时，说明已覆盖和仍未覆盖的条件。
-不要把下游永远不 ready 当成丢失；交付检查需要一个最终恢复 ready 的前提。</pre>
+    <section aria-labelledby="vincent"><h2 id="vincent">一次现场演示：让 AI 和人操作同一张图</h2>
+      <p>同场节目里，marimo 的 Vincent Warmerdam 演示了让人和 AI 共用一个正在运行的笔记本：两边能看同一批变量，也能动同一个滑块。演示中 AI 先碰到语法错误，随后才把滑块调动。与其只收一段「我已经调整好了」的文字，不如直接看到它改了什么。<a href="https://howtousehermes.com/episode/2026-12-01-verification-driven-development-how-do-you-know-your-dlp5p6jzpn">看原演示的节目入口</a></p>
     </section>
-
-    <section aria-labelledby="verify">
-      <h2 id="verify">怎样算这套方法有用</h2>
-      <p>最小样例：先接受 A、再接受 B，随后让输出端连续 3 拍不 ready，最后恢复。恢复期间观察到的输出握手序列应是 A、B，各一次；阻塞时不能把 A 换成 B。再加一个满边界测试，看 reviewer 是否找到了原测试没覆盖的同拍行为。至少得到一个可重跑的边界测试，才算值得保留这套流程。</p>
-      <p><strong>不适用：</strong>接口语义本身还没定时，先让两个 AI 各列待拍板的问题，不要让它们替你决定架构。这里是合成验收示例，不是对某个现成 RTL 实现的实测结论。</p>
-      <p><strong>延伸阅读：</strong><a href="https://github.com/timeqx/Be4fter">Be4fter</a> 展示了把验收条件和验证证据留在本地的另一种做法；先手动跑通，再考虑工具化。</p>
+    <section aria-labelledby="pick"><h2 id="pick">今天最推荐看哪条？</h2>
+      <p>先看 Simon 那篇。读模拟器或其他开源工程时，这个办法马上能试：只选一个行为，让 AI 带你沿实际执行顺序找源码。它说不准的地方留白，不必把整个仓库先读一遍。</p>
     </section>
     <p><a href="/daily/">返回日刊归档</a></p>
   </main>
