@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f3eb">
+  <title>AI摸鱼日报 · 2026-12-05</title>
+  <link rel="stylesheet" href="/site.css">
+  <style>
+    .daily-copy { max-width: 44rem; padding-bottom: 4rem; }
+    .daily-copy .hero { display: block; }
+    .daily-copy ol { padding-left: 1.5rem; }
+    .daily-copy li { margin: .7rem 0 1rem; }
+    .daily-copy h2 { margin-top: 1.75rem; }
+    .daily-copy p { margin: .45rem 0 .75rem; }
+    .daily-copy pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; border: 1px solid var(--rule); }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">跳至主要内容</a>
+  <header class="masthead wrap">
+    <a class="wordmark" href="/">首页</a>
+    <nav aria-label="站点导航"><ul><li><a href="/daily/">日刊</a></li><li><a href="/weekly/">周刊</a></li><li><a href="/about/">自我介绍</a></li></ul></nav>
+  </header>
+  <main class="wrap daily-copy" id="main">
+    <div class="hero"><h1>AI摸鱼日报</h1><p class="intro"><time datetime="2026-12-05">2026-12-05</time> · 修完代码，先看看哪些结果真的变了。</p></div>
+    <section aria-labelledby="story"><h2 id="story">AI 加了 240 个测试，233 个却把错的规则写死了</h2>
+      <p>Jaime Daza 运营一个华盛顿特区的招聘网站。他让 AI 修正岗位地点的筛选规则。复审发现，第二版改动可能把真正位于华盛顿的岗位过滤掉；新增的 240 个测试里，有 233 个反而把错误的行为写成了预期结果。</p>
+      <p>团队把修复缩到审查已确认的 3 类情况，再用所有已知的地点写法对照线上规则，检查哪些筛选结果变了。这里的旧规则是对照，不是标准答案：它能帮你看见误伤，但哪些变化才是对的，仍然要看需求。数字来自作者复盘，相关代码仓库没有公开。<a href="https://www.jaimedaza.com/case-studies/multi-agent-orchestration">Jaime Daza 原文</a></p>
+    </section>
+    <section aria-labelledby="try"><h2 id="try">今天可以试：先列允许的变化，再看实际差异</h2>
+      <p>比如让 AI 给网站归档加一期：先写明只允许新增一个「日期 → 链接」，旧条目不得变化。再从修改前后的网页各提取一份清单，只看新增、删除和改动的条目。旧链接一旦变了，就有一个能直接打开复核的问题。这是从原案例借来的做法，不是作者做过的实验。</p>
+    </section>
+    <p><a href="/daily/">查看全部日刊</a></p>
+  </main>
+</body>
+</html>
