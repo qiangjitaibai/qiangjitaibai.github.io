@@ -1,0 +1,749 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f3eb">
+  <meta name="description" content="Neon 到 RVV 的跨 ISA 翻译、封装互连的容量取舍、AME 饱和位回归，以及香山 RTL 的等价性检查。">
+  <title>第 004 期 · 处理器架构与矢量设计周刊</title>
+  <style>
+:root {
+  color-scheme: light;
+  --paper: #f5f3eb;
+  --ink: #1f2a23;
+  --muted: #515c50;
+  --accent: #315841;
+  --rule: #cdd0c2;
+  --rule-soft: #dcdfd2;
+  --wash: #ecefe4;
+  --surface: #faf8f1;
+  --title-font: "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", SimSun, serif;
+  --text-font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --mono-font: "IBM Plex Mono", SFMono-Regular, ui-monospace, monospace;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 1rem/1.7 var(--text-font);
+}
+
+a { color: var(--accent); text-underline-offset: .25em; }
+a:hover { text-decoration-thickness: .11em; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+[hidden] { display: none !important; }
+
+.wrap { width: min(69rem, calc(100% - clamp(2.5rem, 10vw, 9.5rem))); margin-inline: auto; }
+.skip {
+  position: absolute;
+  inset: .75rem auto auto .75rem;
+  z-index: 3;
+  padding: .5rem 1rem;
+  background: var(--paper);
+  transform: translateY(-200%);
+}
+.skip:focus { transform: none; }
+
+.masthead {
+  min-height: clamp(4rem, 7vw, 5.5rem);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem 1rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.wordmark, .masthead nav a { display: inline-flex; align-items: center; min-height: 44px; }
+.wordmark { gap: .6rem; color: var(--ink); font-size: 1.1rem; font-weight: 750; text-decoration: none; white-space: nowrap; }
+.wordmark::before { content: ""; flex: none; width: .68rem; height: .68rem; background: var(--accent); }
+.masthead nav a { gap: .5em; color: var(--muted); font-size: .9rem; text-decoration-color: transparent; }
+.wordmark:hover, .masthead nav a:hover { color: var(--accent); text-decoration: underline; }
+
+.issue-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(17rem, .43fr);
+  align-items: end;
+  gap: 1.25rem clamp(1.5rem, 7vw, 6.25rem);
+  padding-block: clamp(2.25rem, 5.2vw, 4.65rem) clamp(1.75rem, 4vw, 3.1rem);
+  border-bottom: 1px solid var(--rule);
+}
+
+.issue-heading h1, .archive-heading h1 {
+  margin: 0;
+  font: 700 clamp(2.25rem, 5vw, 4.35rem)/1.13 var(--title-font);
+  letter-spacing: -.035em;
+}
+
+.issue-heading h1 span { display: block; }
+.issue-meta { padding-top: .82rem; border-top: 1px solid var(--accent); font-variant-numeric: tabular-nums; }
+.issue-label { margin: 0 0 .45rem; color: var(--accent); font-size: .91rem; font-weight: 680; }
+.window { color: var(--muted); font-size: .9rem; line-height: 1.62; }
+.window p { margin: 0; }
+.window .coverage { margin: .12rem 0; color: var(--ink); }
+.window time { white-space: nowrap; }
+
+.layout, .archive main > section {
+  display: grid;
+  grid-template-columns: minmax(10rem, .27fr) minmax(0, 1fr);
+  gap: 1rem clamp(1.4rem, 5vw, 4rem);
+  align-items: start;
+}
+.layout { padding-block: clamp(1.6rem, 4vw, 3.25rem) clamp(2.5rem, 7vw, 6rem); }
+
+.contents { position: sticky; top: 1.25rem; align-self: start; }
+.contents p { margin: 0 0 .48rem; color: var(--muted); font-size: .86rem; font-weight: 650; }
+.contents ul { margin: 0; padding: 0; border-left: 1px solid var(--rule); list-style: none; }
+.contents a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: .4rem .65rem .4rem .95rem;
+  border-left: 2px solid transparent;
+  margin-left: -1px;
+  color: var(--muted);
+  font-size: .94rem;
+  line-height: 1.35;
+  text-decoration: none;
+}
+.contents a:hover, .contents a[aria-current] { background: var(--wash); color: var(--accent); }
+.contents a[aria-current] { border-color: var(--accent); font-weight: 650; }
+
+.article {
+  min-width: 0;
+  margin: 0;
+  font-size: 1.063rem;
+  line-height: 1.84;
+  overflow-wrap: anywhere;
+}
+.article h2 {
+  margin: clamp(2.7rem, 7vw, 5rem) 0 1.3rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--rule);
+  font: 700 clamp(1.8rem, 3.1vw, 2.5rem)/1.28 var(--title-font);
+  letter-spacing: -.02em;
+  scroll-margin-top: 1.3rem;
+}
+.article h2:first-child { margin-top: 0; padding-top: 0; border: 0; }
+.article h3 {
+  margin: 2rem 0 .5rem;
+  padding-top: 1.3rem;
+  border-top: 1px solid var(--rule-soft);
+  font: 680 clamp(1.3rem, 2.15vw, 1.67rem)/1.44 var(--text-font);
+  text-wrap: pretty;
+}
+.article h2 + h3 { margin-top: 0; padding-top: 0; border: 0; }
+.article h4 { margin: 1.25rem 0 .4rem; color: var(--accent); font-size: 1.06rem; }
+.article p { max-width: 46rem; margin: .65rem 0 1.05rem; }
+.article h3 + p:not(.entry-text) { color: var(--muted); font-size: .94rem; line-height: 1.7; }
+.article h3 + p > em:only-child { font-style: normal; }
+.article strong { color: var(--ink); }
+.article .entry-label { color: var(--accent); font-size: .95em; font-weight: 750; white-space: nowrap; }
+.article .reuse-note { padding: .68rem .95rem; border-left: 2px solid #759078; background: var(--wash); }
+.article li + li { margin-top: .52rem; }
+.article ul { padding-inline-start: 1.35rem; }
+.article blockquote {
+  max-width: 46rem;
+  margin: 1rem 0;
+  padding: .55rem .95rem;
+  border-left: 2px solid #759078;
+  color: var(--muted);
+}
+.article blockquote p { margin: .15rem 0; }
+code { padding: .08em .23em; background: var(--wash); color: var(--accent); font: .9em var(--mono-font); }
+
+.article details {
+  margin: .8rem 0 1.35rem;
+  border-block: 1px solid var(--rule);
+  background: var(--surface);
+}
+.article details[open] { padding: 0 .85rem .8rem; }
+.article summary {
+  min-height: 44px;
+  padding: .55rem .85rem;
+  color: var(--accent);
+  font-size: .94rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.article summary:hover { background: var(--wash); }
+.article details[open] > summary { margin: 0 -.85rem .75rem; border-bottom: 1px solid var(--rule); }
+.article details > p:last-child { margin-bottom: 0; }
+#appendix-search { margin-block: .85rem .45rem; }
+#appendix-search label { font-size: .94rem; }
+#appendix-search input {
+  display: block;
+  width: min(100%, 22rem);
+  min-height: 44px;
+  margin-top: .18rem;
+  padding: .35rem .6rem;
+  border: 1px solid #7c8c78;
+  border-radius: .24rem;
+  background: white;
+  color: var(--ink);
+  font: inherit;
+}
+#appendix-status { margin: .2rem 0 0; color: var(--muted); font-size: .875rem; }
+
+.table-hint { display: none; }
+.table-scroll { max-width: 100%; margin: .8rem 0 1.3rem; overflow-x: auto; border: 1px solid var(--rule); }
+table { width: 100%; min-width: 33rem; border-collapse: collapse; font-size: .93rem; line-height: 1.6; font-variant-numeric: tabular-nums; }
+.table-scroll.compact table { min-width: 19rem; }
+th, td { padding: .55rem .65rem; border-bottom: 1px solid var(--rule-soft); text-align: left; }
+th { background: var(--wash); color: var(--accent); font-weight: 700; }
+tbody tr:nth-child(even) { background: #f5f5ec; }
+tr:last-child td { border-bottom: none; }
+
+.figure-pair, .litmus-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; }
+.figure-pair { margin: 1rem 0 1.4rem; }
+.source-figure { min-width: 0; margin: 0; padding: .65rem; border: 1px solid var(--rule); background: var(--surface); }
+.source-figure > p, .source-figure figcaption p { margin: 0; }
+.source-figure figcaption { margin: .65rem .15rem .12rem; color: var(--muted); font-size: .9rem; line-height: 1.65; }
+.open-figure { display: block; background: white; }
+.open-figure:hover { outline: 1px solid var(--accent); }
+.source-figure img { display: block; width: 100%; height: auto; }
+.chart-figure { max-width: 41rem; margin: .9rem 0 1.35rem; }
+
+.litmus-figure { margin: 1.1rem 0 1.4rem; padding: .7rem .85rem; scroll-margin-top: 1rem; }
+.litmus-panel { min-width: 0; table-layout: fixed; }
+.litmus-panel caption { padding: .4rem .15rem; color: var(--ink); text-align: left; font-weight: 740; }
+.litmus-panel th, .litmus-panel td { padding: .48rem .58rem; }
+.litmus-panel th.arm { background: #e3edf4; color: #284b63; }
+.litmus-panel th.tso { background: #f3ead9; color: #5a4324; }
+.litmus-panel code { padding: 0; background: transparent; color: var(--ink); white-space: nowrap; }
+.litmus-outcome { background: var(--wash); }
+.litmus-figure figcaption { margin-top: .7rem; padding-top: .65rem; border-top: 1px solid var(--rule); }
+
+.footer .wrap {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .25rem 1.5rem;
+  padding-block: .8rem 1.55rem;
+  border-top: 1px solid var(--rule);
+  color: var(--muted);
+  font-size: .9rem;
+}
+.footer a { display: inline-flex; align-items: center; min-height: 44px; }
+
+.archive main { padding-bottom: clamp(3rem, 8vw, 6rem); }
+.archive-heading { padding-block: clamp(2.4rem, 7.6vw, 6.6rem) clamp(1.9rem, 5.5vw, 4.75rem); }
+.archive-heading p { margin: .85rem 0 0; color: var(--muted); }
+.archive main > section { padding-block: clamp(1.6rem, 4vw, 3rem); border-top: 1px solid var(--rule); }
+.archive h2 { margin: 0; font: 700 1.45rem/1.4 var(--title-font); }
+.archive h3 { color: var(--muted); margin: 1.15rem 0 .2rem; font-size: 1rem; }
+.archive h3:first-child { margin-top: 0; }
+.archive .edition { margin: 0; font: 700 clamp(1.35rem, 3vw, 2.1rem)/1.35 var(--title-font); }
+.archive time { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.archive .edition time { color: inherit; }
+.archive .summary { max-width: 40rem; color: var(--muted); margin: .72rem 0 0; }
+.archive .read {
+  display: inline-flex;
+  align-items: center;
+  gap: .6em;
+  min-height: 44px;
+  margin-top: .95rem;
+  padding: .45rem .88rem;
+  border-radius: .24rem;
+  background: var(--accent);
+  color: white;
+  font-weight: 650;
+  text-decoration: none;
+}
+.archive .read:hover { background: #244431; }
+.archive .read:active { background: #1d3527; }
+.archive .issue-list { margin: 0; padding: 0; list-style: none; }
+.archive .issue-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .15rem 1rem;
+  min-height: 44px;
+  border-bottom: 1px solid var(--rule-soft);
+}
+.archive .issue-list a { display: inline-flex; align-items: center; min-height: 44px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-enter] { animation: appear 420ms ease-out both; }
+  .contents a, .archive .read { transition: background-color 150ms ease, color 150ms ease; }
+  @keyframes appear {
+    from { opacity: .76; transform: translateY(5px); }
+    to { opacity: 1; transform: none; }
+  }
+}
+
+@media (max-width: 51rem) {
+  .layout { display: block; }
+  .contents { position: static; margin-bottom: 1.65rem; padding-bottom: .7rem; border-bottom: 1px solid var(--rule); }
+  .contents ul { display: flex; flex-wrap: wrap; gap: 0 .32rem; border-left: 0; }
+  .contents a { margin-left: 0; padding-inline: .5rem; }
+}
+
+@media (max-width: 42rem) {
+  .issue-heading { grid-template-columns: 1fr; gap: 1.15rem; }
+  .issue-heading h1, .archive-heading h1 { font-size: clamp(2.2rem, 8.7vw, 3.55rem); }
+  .issue-meta { padding-top: .66rem; border-color: var(--rule); }
+  .issue-label { margin-bottom: .2rem; }
+  .article { font-size: 1rem; line-height: 1.8; }
+  .contents ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .contents a { font-size: .84rem; }
+  .figure-pair, .litmus-pair { grid-template-columns: minmax(0, 1fr); }
+  .table-hint:not(.compact) { display: block; margin: .65rem 0 .2rem; color: var(--muted); font-size: .84rem; }
+  .table-scroll { margin-top: .2rem; }
+  .archive main > section { grid-template-columns: 1fr; gap: .65rem; }
+}
+
+@media (max-width: 23rem) {
+  .wordmark { font-size: 1rem; }
+  .contents ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .table-hint.compact { display: block; margin: .65rem 0 .2rem; color: var(--muted); font-size: .84rem; }
+  .litmus-figure { padding-inline: .52rem; }
+  .litmus-panel th, .litmus-panel td { padding-inline: .4rem; }
+}
+
+@media print {
+  :root { --paper: white; --ink: black; --muted: #333; }
+  .skip, .masthead, .contents, .footer, #appendix-search, .table-hint { display: none; }
+  .wrap { width: 100%; }
+  .issue-heading, .layout { display: block; padding-block: .5rem 1rem; }
+  .issue-heading h1 span { display: inline; }
+  .issue-meta { margin-top: .6rem; }
+  h2, h3, caption, summary { break-after: avoid; }
+  figure, tr { break-inside: avoid; }
+  .table-scroll { overflow: visible; }
+  table, .table-scroll.compact table { min-width: 0; }
+}
+
+.study-figure { margin: 1rem 0 1.45rem; max-width: 42rem; }
+.study-figure img { display: block; max-width: 100%; height: auto; background: white; }
+.study-figure figcaption { color: var(--muted); font-size: .9rem; line-height: 1.55; margin-top: .6rem; }
+.contents ul + ul { margin-top: .65rem; }
+.article td:nth-child(2) > code:only-child { white-space: nowrap; }
+
+  </style>
+  <meta name="vector-weekly-date" content="2026-12-06">
+  <meta name="vector-weekly-issue" content="004">
+  <meta name="vector-weekly-summary" content="Neon 到 RVV 的跨 ISA 翻译、封装互连的容量取舍、AME 饱和位回归，以及香山 RTL 的等价性检查。">
+</head>
+<body>
+  <a class="skip" href="#article">跳至正文</a>
+  <header>
+    <div class="wrap masthead">
+      <a class="wordmark" href="/">羟基太白</a>
+      <nav aria-label="站点导航"><a href="/weekly/">往期周刊 <span aria-hidden="true">↗</span></a></nav>
+    </div>
+    <div class="wrap issue-heading" data-enter>
+      <h1><span>处理器架构与</span><span>矢量设计周刊</span></h1>
+      <div class="issue-meta">
+        <p class="issue-label">第 004 期 · 2026 年 12 月 6 日</p>
+        <div class="window"><p>覆盖窗口 · 北京时间（Asia/Shanghai）</p><p class="coverage"><time datetime="2026-11-29T14:00:00+08:00">2026-11-29 14:00</time><br>至 <time datetime="2026-12-06T14:00:00+08:00">2026-12-06 14:00</time></p><p>含起点、不含终点。</p></div>
+      </div>
+    </div>
+  </header>
+  <main class="wrap layout">
+    <nav class="contents" aria-label="本期目录">
+      <p>本期目录</p>
+      <ul>
+<li><a href="#vector">矢量与矩阵</a></li>
+<li><a href="#cpu">通用处理器架构</a></li>
+<li><a href="#open">开源项目与规范</a></li>
+<li><a href="#patents">专利</a></li>
+<li><a href="#ai">AI 工程实践</a></li>
+<li><a href="#appendix">线索附录</a></li>
+<li><a href="#vendor">厂商公开动态</a></li>
+</ul>
+<ul class="entry-links">
+<li><a href="#saltyrn">SALTyRN 跨 ISA 内核翻译</a></li>
+<li><a href="#nop-generator">NoP Generator 封装协同设计</a></li>
+<li><a href="#ame-msat-regression">AME 饱和状态回归</a></li>
+<li><a href="#bf16-fma">BF16 扩宽融合乘加</a></li>
+<li><a href="#montebianco">MonteBianco 香山 RTL 翻译</a></li>
+</ul>
+
+    </nav>
+    <article class="article" id="article" tabindex="-1">
+      
+<h2 id="vector">矢量与矩阵</h2>
+
+<h3 id="saltyrn">SALTyRN 让 Neon 内核按 RVV 返回的 <code>vl</code> 推进</h3>
+<p>《SALTyRN: An End-to-End Tool for Verified and Optimized Neon-to-RVV Kernel Translation》｜Keagan Chern、Charles Hong、Yakun Sophia Shao、Alvin Cheung（均为加州大学伯克利分校）。arXiv:2612.01113v1，12 月 1 日投稿，12 月 2 日列入 cs.PL 公告。团队在 7 月已介绍项目进展，本期取 12 月预印本的固定版本与数据。<a href="https://riseproject.dev/2026/07/27/saltyrn-turning-neon-kernels-into-fast-verified-rvv-code-with-llms/">7 月项目记录</a> · <a href="https://arxiv.org/html/2612.01113v1">固定版本</a> · <a href="https://arxiv.org/abs/2612.01113v1">投稿记录</a> · <a href="https://github.com/keaganchern/SALTyRN-AE/tree/060ff54551cec3d2da6d31e70999092475b29e93">复现制品</a></p>
+<p>如果同一微内核要跑在不同 VLEN 上，移植时先让指针按实际 <code>vl</code> 前进，再按目标机的 DLEN、寄存器分组和访存开销选 tile。逐条替换 Neon intrinsic 容易保住原来的四元素步长，在 VLEN=512 的实现上仍要重复发射多轮短向量指令。SALTyRN 先生成一版 RVV，与原 Neon 核逐元素对齐输出，再从这一版搜索目标机实现。对有尾部、跨组搬运或窄化舍入的内核，先固定输出预期，性能评审才能按同一工作量比较。<a href="https://arxiv.org/html/2612.01113v1#S7.SS4">原文 §2.1、§7.4</a></p>
+<h4>让十九个元素从输入走到写回</h4>
+<p>用图 1 的 FP32 标量乘向量内核。输入 <code>x[0..18]=[1,2,…,19]</code>，标量为 2.0，<code>batch</code> 传字节数 76。为满足图中 Neon 参考实现的读取条件，输入在第 19 个有效元素后额外留一个可读的 FP32，令它等于 99。Neon 把 2.0 广播到四条 lane，循环四轮处理索引 0–15，每轮读四个元素并写四个结果。余下 12 字节走尾部，向量加载索引 16–19，对四个值都求乘积。尾部先写低半部的 34、36，再抽取高半部的一条 lane 写 38。填充元素对应的 198 留在临时结果，输出止于 <code>y[18]</code>。<a href="https://arxiv.org/html/2612.01113v1#S2.F1.sf1">图 1(a)</a></p>
+<p>图 1(b) 把字节数换成剩余元素数，调用 <code>__riscv_vsetvl_e32m2(n)</code>。在 VLEN=512、SEW=32、LMUL=2 时，VLMAX=32，所以第一次返回 19。一次 <code>vle32</code> 取 19 个元素，<code>vfmul.vf</code> 直接取标量 2.0，<code>vse32</code> 写回 19 个结果。输入、输出指针各加 19 个元素，剩余数降为 0。两条路径得到相同的 <code>[2,4,…,38]</code>，各自的访存边界不同。若还要支持 VLEN=128，同一配置的 VLMAX 只有 8。本例第一轮取 8，剩 11 时 <code>vsetvl</code> 可按规范选 6–8，末轮再取其余元素。循环每次都用返回值推进指针。本例三种合法切法都给出同一输出。<a href="https://arxiv.org/html/2612.01113v1#S2.F1.sf2">图 1(b)</a> · <a href="https://docs.riscv.org/reference/isa/unpriv/v-st-ext.html">RISC-V V 规范</a></p>
+<p>较大的 LMUL 能摊薄循环控制、向量配置及地址更新，对这个每个元素只用一条乘法的内核尤其直观。长向量仍按执行端每拍能处理的数据宽度分片。LMUL=2 的一个操作数占两个架构向量寄存器，更宽的寄存器组会挤压同时存活的向量和展开空间。以 DLEN=256 位的 Saturn 为例，19 个 FP32 已经超过单个 256 位数据分片容纳的 8 个元素。图 1 的一次向量乘说明动态指令数减少，实际周期还要数有效分片、发射等待、load-to-use 以及写回占用。<a href="https://arxiv.org/html/2612.01113v1#S7.SS1">原文 §7.1、附录 B.5</a></p>
+<h4>两次等价检查各比较什么</h4>
+<p>第一阶段把 Neon 源码、参数定义和 RVV 约束交给 LLM，生成 intrinsic 代码。编译器先拦截拼错的 intrinsic 或非法 SEW/LMUL 组合，再在 Spike 上用具体输入检查输出。通过后，工具给两个内核绑定相同输入和独立输出缓冲。元素个数、目标 VLEN 固定，输入数据用符号值表示。C 的循环及指针运算实际执行，访存由字节寻址的符号缓冲模拟。以图 4 中的 <code>vfmul</code> 为例，模型只给前 <code>vl</code> 条 lane 建立 FP32 乘法表达式，按配置的舍入规则组成结果。<a href="https://arxiv.org/html/2612.01113v1#S3.F2">原文图 2</a> · <a href="https://arxiv.org/html/2612.01113v1#S5.SS1">图 4 与符号执行 §5.1</a></p>
+<p>求解器尝试找一组合法输入，让两边的逻辑输出不同。论文写的是「each completed query covers all modeled input values at that configuration」。一次完成的查询覆盖该配置下所有纳入模型的输入值。换了输入形状、VLEN 或参数约束，证明范围就要重新对齐。求解器比较接口声明的逻辑输出。输出 stride 间隙、指针有效性、越界读和浮点异常标志还要单独验证。上例里 Neon 多读一个填充值，正好可用来区分输出等价与访存范围。<a href="https://arxiv.org/html/2612.01113v1#S5.SS4">原文 §5.1–5.4</a></p>
+<p>第二阶段以通过检查的 RVV 版本起步。论文给模型 Saturn 的调优选项，例如增加独立累加器来交叠 FMA、调整 LMUL 以免溢出到栈，以及在规则搬运可用 slide 时减少一般 <code>vrgather</code>。候选先编译、比具体输出并在 FireSim 中按执行周期排序。每轮最多保留四份实现，整轮搜索做八次。最后重新对最快的一批候选求解，确认它们在目标配置与第一阶段语义一致。如果最快的改写无法通过检查，工具保留已有的通过版本。两个阶段的证明要连起来用时，输入大小、VLEN、参数域和数值比较规则都要落在两者的共同覆盖范围内。<a href="https://arxiv.org/html/2612.01113v1#S6.SS2">原文 §6.2、§7.2、附录 B.5 与 C</a></p>
+<h4>Saturn 上的周期收益与边界</h4>
+<p>第一阶段和第二阶段的差值来自对同一批内核的调优。作者先对每个内核各输入大小的加速比取几何均值，再汇总到整套内核。分母为候选周期数，分子为同一 Saturn 配置下 XNNPack 手写 RVV 的周期数。每种配置内固定工作量、Shuttle 标量核、Saturn 发射组织和存储层级。两个配置同时改变 VLEN、DLEN，跨行差异包含两者作用。GCC 自动向量化用 XNNPack 标量源代码及 <code>-O3</code>。Neon2RVV、SIMDe 各能构建 32 个内核，比较时取各自支持的范围。<a href="https://arxiv.org/html/2612.01113v1#S7.F7">原文 §7.2、图 6 与图 7</a></p>
+<div aria-label="正文表格 1" class="table-scroll compact" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">Saturn（VLEN/DLEN，bit）</th>
+<th scope="col" style="text-align:right">第一阶段</th>
+<th scope="col" style="text-align:right">第二阶段</th>
+<th scope="col" style="text-align:right">GCC 自动向量化</th>
+<th scope="col" style="text-align:right">Neon2RVV</th>
+<th scope="col" style="text-align:right">SIMDe</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>128/64</td>
+<td style="text-align:right">0.95×</td>
+<td style="text-align:right">1.34×</td>
+<td style="text-align:right">0.33×</td>
+<td style="text-align:right">0.49×</td>
+<td style="text-align:right">0.24×</td>
+</tr>
+<tr>
+<td>512/256</td>
+<td style="text-align:right">0.84×</td>
+<td style="text-align:right">1.33×</td>
+<td style="text-align:right">0.26×</td>
+<td style="text-align:right">0.17×</td>
+<td style="text-align:right">0.08×</td>
+</tr>
+</tbody>
+</table></div>
+<p>数字来自作者用 FPGA 加速的 FireSim 周期模拟。VLEN=512 时，优化后的单个内核比手写版最高快 3.3 倍，整套内核的几何均值为 1.33 倍。这个收益包含对 LMUL、访存、指令选择、分块和循环结构的共同修改。128 位配置的 <code>f32-vmulc</code> 与 512 位配置的 <code>f32-vadd</code> 在第一阶段已经接近手写版，第二阶段产物反而略慢。对这类短核，替换前应在产品批长下并测手写核和两阶段的候选。<a href="https://arxiv.org/html/2612.01113v1#S7.SS5">原文 §7.4–7.6</a></p>
+<p>看图 8 中每轮仍能把周期数改善超过 1% 的内核数，第一轮是 28，最后一轮只有 2。论文报告第一阶段平均每核 13 分钟，第二阶段连同验证平均 2 小时 26 分钟。机时紧时可以先保存每轮候选和周期变化，判断是否继续搜索。不同内核的符号验证覆盖也可能差得很远。同为 VLEN=512，<code>f32-vmulc</code> 先后验证到 920 和 907 个元素，<code>f32-gemm-minmax</code> 的 <code>mr</code> 取 1–4 时，<code>nc</code> 和 <code>kc</code> 对应范围只有 1–5 和 1–7。若要给后者更大的 tile 签出，先追加形状覆盖，再看吞吐。<a href="https://arxiv.org/html/2612.01113v1#A3.T3">原文 §7.3、§7.5、附录 C 表 3</a></p>
+<figure class="study-figure"><img alt="图 8 横轴为第二阶段搜索轮次，纵轴为仍有任意改善或超过 1% 周期改善的内核数" decoding="async" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB2ZXJzaW9uPSIxLjEiIHdpZHRoPSI1MDAuOTg5MzlwdCIgaGVpZ2h0PSIzMTIuMzk3NXB0IiB2aWV3Qm94PSIwIDAgNTAwLjk4OTM5IDMxMi4zOTc1Ij4KPGRlZnM+CjxnIGlkPSJmb250XzBfNDkiPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCguMDAxLDAsMCwuMDAxLDAsMCkiIGQ9Ik0xMjQgODNIMjg1VjYzOUwxMTAgNjA0VjY5NEwyODQgNzI5SDM4M1Y4M0g1NDRWMEgxMjRWODNaIi8+CjwvZz4KPGcgaWQ9ImZvbnRfMF81MCI+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KC4wMDEsMCwwLC4wMDEsMCwwKSIgZD0iTTE5MiA4M0g1MzZWMEg3M1Y4M0MxMTAgMTIxIDE2MSAxNzMgMjI2IDIzOSAyOTAgMzA0IDMzMSAzNDYgMzQ4IDM2NSAzODAgNDAwIDQwMiA0MzAgNDE0IDQ1NSA0MjYgNDc5IDQzMyA1MDQgNDMzIDUyOCA0MzMgNTY2IDQxOSA1OTggMzkyIDYyMiAzNjUgNjQ2IDMzMCA2NTkgMjg2IDY1OSAyNTUgNjU5IDIyMiA2NTMgMTg4IDY0MyAxNTQgNjMyIDExNyA2MTYgNzggNTk0VjY5NEMxMTggNzEwIDE1NSA3MjIgMTg5IDczMCAyMjMgNzM4IDI1NSA3NDIgMjg0IDc0MiAzNTkgNzQyIDQxOSA3MjMgNDY0IDY4NSA1MDkgNjQ3IDUzMiA1OTcgNTMyIDUzNCA1MzIgNTA0IDUyNiA0NzUgNTE1IDQ0OSA1MDQgNDIyIDQ4NCAzOTAgNDU0IDM1NCA0NDYgMzQ0IDQyMCAzMTcgMzc2IDI3MiAzMzIgMjI3IDI3MSAxNjQgMTkyIDgzWiIvPgo8L2c+CjxnIGlkPSJmb250XzBfNTEiPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCguMDAxLDAsMCwuMDAxLDAsMCkiIGQ9Ik00MDYgMzkzQzQ1MyAzODMgNDkwIDM2MiA1MTYgMzMwIDU0MiAyOTggNTU2IDI1OCA1NTYgMjEyIDU1NiAxNDAgNTMxIDg0IDQ4MiA0NSA0MzIgNiAzNjItMTMgMjcxLTEzIDI0MC0xMyAyMDgtMTAgMTc2LTQgMTQ0IDEgMTEwIDEwIDc2IDIyVjExN0MxMDMgMTAxIDEzMyA4OSAxNjYgODEgMTk4IDczIDIzMiA2OSAyNjggNjkgMzMwIDY5IDM3NyA4MSA0MDkgMTA1IDQ0MSAxMjkgNDU4IDE2NSA0NTggMjEyIDQ1OCAyNTQgNDQzIDI4OCA0MTMgMzEyIDM4MyAzMzYgMzQxIDM0OSAyODcgMzQ5SDIwMlY0MzBIMjkxQzMzOSA0MzAgMzc2IDQzOSA0MDIgNDU5IDQyOCA0NzggNDQxIDUwNiA0NDEgNTQzIDQ0MSA1ODAgNDI3IDYwOSA0MDEgNjI5IDM3NCA2NDkgMzM2IDY1OSAyODcgNjU5IDI2MCA2NTkgMjMxIDY1NiAyMDAgNjUwIDE2OSA2NDQgMTM1IDYzNSA5OCA2MjNWNzExQzEzNSA3MjEgMTcwIDcyOSAyMDMgNzM0IDIzNSA3MzkgMjY2IDc0MiAyOTYgNzQyIDM3MCA3NDIgNDI5IDcyNSA0NzMgNjkxIDUxNyA2NTcgNTM5IDYxMSA1MzkgNTUzIDUzOSA1MTMgNTI3IDQ3OSA1MDQgNDUxIDQ4MSA0MjMgNDQ4IDQwMyA0MDYgMzkzWiIvPgo8L2c+CjxnIGlkPSJmb250XzBfNTIiPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCguMDAxLDAsMCwuMDAxLDAsMCkiIGQ9Ik0zNzggNjQzIDEyOSAyNTRIMzc4VjY0M1pNMzUyIDcyOUg0NzZWMjU0SDU4MFYxNzJINDc2VjBIMzc4VjE3Mkg0OVYyNjdMMzUyIDcyOVoiLz4KPC9nPgo8ZyBpZD0iZm9udF8wXzUzIj4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoLjAwMSwwLDAsLjAwMSwwLDApIiBkPSJNMTA4IDcyOUg0OTVWNjQ2SDE5OFY0NjdDMjEyIDQ3MiAyMjcgNDc2IDI0MSA0NzggMjU1IDQ4MCAyNzAgNDgyIDI4NCA0ODIgMzY1IDQ4MiA0MjkgNDU5IDQ3NyA0MTUgNTI1IDM3MCA1NDkgMzEwIDU0OSAyMzQgNTQ5IDE1NSA1MjQgOTQgNDc1IDUxIDQyNiA4IDM1Ny0xMyAyNjktMTMgMjM4LTEzIDIwNy0xMCAxNzUtNiAxNDMtMSAxMTEgNiA3NyAxN1YxMTZDMTA2IDEwMCAxMzYgODggMTY4IDgwIDE5OSA3MiAyMzIgNjkgMjY3IDY5IDMyMyA2OSAzNjggODMgNDAxIDExMyA0MzMgMTQzIDQ1MCAxODMgNDUwIDIzNCA0NTAgMjg0IDQzMyAzMjQgNDAxIDM1NCAzNjggMzg0IDMyMyAzOTkgMjY3IDM5OSAyNDEgMzk5IDIxNCAzOTYgMTg4IDM5MCAxNjIgMzg0IDEzNSAzNzUgMTA4IDM2M1Y3MjlaIi8+CjwvZz4KPGcgaWQ9ImZvbnRfMF81NCI+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KC4wMDEsMCwwLC4wMDEsMCwwKSIgZD0iTTMzMCA0MDRDMjg2IDQwNCAyNTEgMzg4IDIyNSAzNTggMTk5IDMyOCAxODYgMjg2IDE4NiAyMzQgMTg2IDE4MSAxOTkgMTM5IDIyNSAxMDkgMjUxIDc5IDI4NiA2NCAzMzAgNjQgMzc0IDY0IDQwOSA3OSA0MzUgMTA5IDQ2MSAxMzkgNDc0IDE4MSA0NzQgMjM0IDQ3NCAyODYgNDYxIDMyOCA0MzUgMzU4IDQwOSAzODggMzc0IDQwNCAzMzAgNDA0Wk01MjYgNzEzVjYyM0M1MDEgNjM1IDQ3NiA2NDQgNDUxIDY1MCA0MjUgNjU2IDQwMCA2NTkgMzc2IDY1OSAzMTAgNjU5IDI2MCA2MzcgMjI2IDU5MyAxOTIgNTQ5IDE3MiA0ODIgMTY4IDM5NCAxODcgNDIyIDIxMSA0NDQgMjQwIDQ1OSAyNjkgNDc0IDMwMSA0ODIgMzM2IDQ4MiA0MDkgNDgyIDQ2NyA0NTkgNTA5IDQxNSA1NTEgMzcxIDU3MyAzMTAgNTczIDIzNCA1NzMgMTU5IDU1MCA5OSA1MDYgNTQgNDYyIDkgNDAzLTEzIDMzMC0xMyAyNDYtMTMgMTgxIDE5IDEzNyA4MyA5MiAxNDcgNzAgMjQxIDcwIDM2NCA3MCA0NzkgOTcgNTcxIDE1MiA2MzkgMjA2IDcwNyAyODAgNzQyIDM3MiA3NDIgMzk2IDc0MiA0MjEgNzM5IDQ0NyA3MzUgNDcyIDczMCA0OTggNzIzIDUyNiA3MTNaIi8+CjwvZz4KPGcgaWQ9ImZvbnRfMF81NSI+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KC4wMDEsMCwwLC4wMDEsMCwwKSIgZD0iTTgyIDcyOUg1NTFWNjg3TDI4NiAwSDE4M0w0MzIgNjQ2SDgyVjcyOVoiLz4KPC9nPgo8ZyBpZD0iZm9udF8wXzU2Ij4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoLjAwMSwwLDAsLjAwMSwwLDApIiBkPSJNMzE4IDM0NkMyNzEgMzQ2IDIzNCAzMzMgMjA3IDMwOCAxODAgMjgzIDE2NyAyNDkgMTY3IDIwNSAxNjcgMTYxIDE4MCAxMjYgMjA3IDEwMSAyMzQgNzYgMjcxIDY0IDMxOCA2NCAzNjQgNjQgNDAxIDc2IDQyOCAxMDIgNDU1IDEyNyA0NjkgMTYxIDQ2OSAyMDUgNDY5IDI0OSA0NTUgMjgzIDQyOSAzMDggNDAyIDMzMyAzNjUgMzQ2IDMxOCAzNDZaTTIxOSAzODhDMTc3IDM5OCAxNDQgNDE4IDEyMCA0NDcgOTYgNDc2IDg1IDUxMSA4NSA1NTMgODUgNjExIDEwNSA2NTcgMTQ3IDY5MSAxODggNzI1IDI0NSA3NDIgMzE4IDc0MiAzOTAgNzQyIDQ0NyA3MjUgNDg5IDY5MSA1MzAgNjU3IDU1MSA2MTEgNTUxIDU1MyA1NTEgNTExIDUzOSA0NzYgNTE1IDQ0NyA0OTEgNDE4IDQ1OSAzOTggNDE3IDM4OCA0NjQgMzc3IDUwMSAzNTUgNTI4IDMyMyA1NTQgMjkxIDU2OCAyNTEgNTY4IDIwNSA1NjggMTM0IDU0NiA4MCA1MDMgNDMgNDU5IDUgMzk3LTEzIDMxNy0xMyAyMzctMTMgMTc1IDUgMTMyIDQzIDg5IDgwIDY4IDEzNCA2OCAyMDUgNjggMjUxIDgxIDI5MSAxMDggMzIzIDEzNCAzNTUgMTcxIDM3NyAyMTkgMzg4Wk0xODMgNTQ0QzE4MyA1MDYgMTk0IDQ3NiAyMTggNDU1IDI0MiA0MzQgMjc1IDQyNCAzMTggNDI0IDM2MCA0MjQgMzkzIDQzNCA0MTcgNDU1IDQ0MSA0NzYgNDUzIDUwNiA0NTMgNTQ0IDQ1MyA1ODIgNDQxIDYxMSA0MTcgNjMyIDM5MyA2NTMgMzYwIDY2NCAzMTggNjY0IDI3NSA2NjQgMjQyIDY1MyAyMTggNjMyIDE5NCA2MTEgMTgzIDU4MiAxODMgNTQ0WiIvPgo8L2c+CjxnIGlkPSJmb250XzBfNzkiPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCguMDAxLDAsMCwuMDAxLDAsMCkiIGQ9Ik0zOTQgNjYyQzMyMiA2NjIgMjY1IDYzNSAyMjMgNTgyIDE4MSA1MjggMTYwIDQ1NiAxNjAgMzY0IDE2MCAyNzIgMTgxIDE5OSAyMjMgMTQ2IDI2NSA5MiAzMjIgNjYgMzk0IDY2IDQ2NSA2NiA1MjIgOTIgNTY0IDE0NiA2MDYgMTk5IDYyNyAyNzIgNjI3IDM2NCA2MjcgNDU2IDYwNiA1MjggNTY0IDU4MiA1MjIgNjM1IDQ2NSA2NjIgMzk0IDY2MlpNMzk0IDc0MkM0OTYgNzQyIDU3NyA3MDcgNjM5IDYzOSA3MDAgNTcxIDczMSA0NzkgNzMxIDM2NCA3MzEgMjQ4IDcwMCAxNTcgNjM5IDg5IDU3NyAyMSA0OTYtMTMgMzk0LTEzIDI5MS0xMyAyMDkgMjEgMTQ4IDg5IDg2IDE1NyA1NiAyNDggNTYgMzY0IDU2IDQ3OSA4NiA1NzEgMTQ4IDYzOSAyMDkgNzA3IDI5MSA3NDIgMzk0IDc0MloiLz4KPC9nPgo8ZyBpZD0iZm9udF8wXzExMiI+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KC4wMDEsMCwwLC4wMDEsMCwwKSIgZD0iTTE4MSA4MlYtMjA3SDkxVjU0N0gxODFWNDY0QzE5OSA0OTYgMjIzIDUyMCAyNTIgNTM2IDI4MSA1NTIgMzE2IDU2MCAzNTYgNTYwIDQyMiA1NjAgNDc2IDUzMyA1MTggNDgxIDU1OSA0MjggNTgwIDM1OSA1ODAgMjczIDU4MCAxODcgNTU5IDExNyA1MTggNjUgNDc2IDEzIDQyMi0xMyAzNTYtMTMgMzE2LTEzIDI4MS01IDI1MiAxMCAyMjMgMjUgMTk5IDQ5IDE4MSA4MlpNNDg3IDI3M0M0ODcgMzM5IDQ3MyAzOTAgNDQ2IDQyOCA0MTggNDY2IDM4MSA0ODUgMzM0IDQ4NSAyODYgNDg1IDI0OSA0NjYgMjIyIDQyOCAxOTQgMzkwIDE4MSAzMzkgMTgxIDI3MyAxODEgMjA3IDE5NCAxNTUgMjIyIDExNyAyNDkgNzkgMjg2IDYxIDMzNCA2MSAzODEgNjEgNDE4IDc5IDQ0NiAxMTcgNDczIDE1NSA0ODcgMjA3IDQ4NyAyNzNaIi8+CjwvZz4KPGcgaWQ9ImZvbnRfMF8xMTYiPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCguMDAxLDAsMCwuMDAxLDAsMCkiIGQ9Ik0xODMgNzAyVjU0N0gzNjhWNDc3SDE4M1YxODBDMTgzIDEzNSAxODkgMTA2IDIwMSA5NCAyMTMgODEgMjM4IDc1IDI3NiA3NUgzNjhWMEgyNzZDMjA2IDAgMTU4IDEzIDEzMiAzOSAxMDYgNjUgOTMgMTEyIDkzIDE4MFY0NzdIMjdWNTQ3SDkzVjcwMkgxODNaIi8+CjwvZz4KPGcgaWQ9ImZvbnRfMF8xMDUiPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCguMDAxLDAsMCwuMDAxLDAsMCkiIGQ9Ik05NCA1NDdIMTg0VjBIOTRWNTQ3Wk05NCA3NjBIMTg0VjY0Nkg5NFY3NjBaIi8+CjwvZz4KPGcgaWQ9ImZvbnRfMF8xMDkiPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCguMDAxLDAsMCwuMDAxLDAsMCkiIGQ9Ik01MjAgNDQyQzU0MiA0ODIgNTY5IDUxMSA2MDAgNTMxIDYzMSA1NTAgNjY4IDU2MCA3MTEgNTYwIDc2NyA1NjAgODExIDU0MCA4NDIgNTAwIDg3MyA0NjAgODg5IDQwMyA4ODkgMzMwVjBINzk5VjMyN0M3OTkgMzc5IDc4OSA0MTggNzcxIDQ0NCA3NTIgNDY5IDcyNCA0ODIgNjg2IDQ4MiA2MzkgNDgyIDYwMiA0NjYgNTc1IDQzNSA1NDggNDA0IDUzNSAzNjIgNTM1IDMwOVYwSDQ0NVYzMjdDNDQ1IDM3OSA0MzUgNDE4IDQxNyA0NDQgMzk4IDQ2OSAzNjkgNDgyIDMzMSA0ODIgMjg1IDQ4MiAyNDggNDY2IDIyMSA0MzUgMTk0IDQwNCAxODEgMzYyIDE4MSAzMDlWMEg5MVY1NDdIMTgxVjQ2MkMyMDEgNDk1IDIyNiA1MjAgMjU1IDUzNiAyODMgNTUyIDMxNyA1NjAgMzU3IDU2MCAzOTcgNTYwIDQzMCA1NTAgNDU4IDUzMCA0ODYgNTEwIDUwNiA0ODAgNTIwIDQ0MloiLz4KPC9nPgo8ZyBpZD0iZm9udF8wXzEyMiI+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KC4wMDEsMCwwLC4wMDEsMCwwKSIgZD0iTTU1IDU0N0g0ODJWNDY1TDE0NCA3Mkg0ODJWMEg0M1Y4MkwzODEgNDc1SDU1VjU0N1oiLz4KPC9nPgo8ZyBpZD0iZm9udF8wXzk3Ij4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoLjAwMSwwLDAsLjAwMSwwLDApIiBkPSJNMzQzIDI3NUMyNzAgMjc1IDIyMCAyNjYgMTkyIDI1MCAxNjQgMjMzIDE1MCAyMDUgMTUwIDE2NSAxNTAgMTMzIDE2MCAxMDcgMTgxIDg5IDIwMiA3MCAyMzEgNjEgMjY3IDYxIDMxNyA2MSAzNTcgNzggMzg3IDExNCA0MTcgMTQ5IDQzMiAxOTYgNDMyIDI1NVYyNzVIMzQzWk01MjIgMzEyVjBINDMyVjgzQzQxMSA0OSAzODUgMjUgMzU1IDEwIDMyNS01IDI4Ny0xMyAyNDMtMTMgMTg3LTEzIDE0MiAyIDEwOSAzMyA3NiA2NCA2MCAxMDYgNjAgMTU5IDYwIDIyMCA4MCAyNjYgMTIyIDI5OCAxNjMgMzI5IDIyNCAzNDUgMzA2IDM0NUg0MzJWMzU0QzQzMiAzOTUgNDE4IDQyNyAzOTEgNDUwIDM2NCA0NzIgMzI2IDQ4NCAyNzcgNDg0IDI0NSA0ODQgMjE1IDQ4MCAxODUgNDcyIDE1NSA0NjQgMTI3IDQ1MyAxMDAgNDM5VjUyMkMxMzIgNTM0IDE2NCA1NDQgMTk1IDU1MCAyMjYgNTU2IDI1NiA1NjAgMjg2IDU2MCAzNjUgNTYwIDQyNCA1MzkgNDYzIDQ5OCA1MDIgNDU3IDUyMiAzOTUgNTIyIDMxMloiLz4KPC9nPgo8ZyBpZD0iZm9udF8wXzExMSI+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KC4wMDEsMCwwLC4wMDEsMCwwKSIgZD0iTTMwNiA0ODRDMjU4IDQ4NCAyMjAgNDY1IDE5MiA0MjcgMTY0IDM4OSAxNTAgMzM4IDE1MCAyNzMgMTUwIDIwNyAxNjMgMTU2IDE5MSAxMTggMjE5IDgwIDI1NyA2MiAzMDYgNjIgMzU0IDYyIDM5MiA4MCA0MjAgMTE4IDQ0OCAxNTYgNDYyIDIwNyA0NjIgMjczIDQ2MiAzMzcgNDQ4IDM4OSA0MjAgNDI3IDM5MiA0NjUgMzU0IDQ4NCAzMDYgNDg0Wk0zMDYgNTYwQzM4NCA1NjAgNDQ1IDUzNCA0OTAgNDg0IDUzNCA0MzMgNTU3IDM2MyA1NTcgMjczIDU1NyAxODMgNTM0IDExMyA0OTAgNjMgNDQ1IDEyIDM4NC0xMyAzMDYtMTMgMjI3LTEzIDE2NSAxMiAxMjEgNjMgNzcgMTEzIDU1IDE4MyA1NSAyNzMgNTUgMzYzIDc3IDQzMyAxMjEgNDg0IDE2NSA1MzQgMjI3IDU2MCAzMDYgNTYwWiIvPgo8L2c+CjxnIGlkPSJmb250XzBfMTEwIj4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoLjAwMSwwLDAsLjAwMSwwLDApIiBkPSJNNTQ5IDMzMFYwSDQ1OVYzMjdDNDU5IDM3OSA0NDggNDE3IDQyOCA0NDMgNDA4IDQ2OSAzNzggNDgyIDMzOCA0ODIgMjg5IDQ4MiAyNTEgNDY2IDIyMyA0MzUgMTk1IDQwNCAxODEgMzYyIDE4MSAzMDlWMEg5MVY1NDdIMTgxVjQ2MkMyMDIgNDk0IDIyNyA1MTkgMjU3IDUzNSAyODYgNTUxIDMyMCA1NjAgMzU4IDU2MCA0MjAgNTYwIDQ2OCA1NDAgNTAwIDUwMSA1MzIgNDYyIDU0OSA0MDUgNTQ5IDMzMFoiLz4KPC9nPgo8ZyBpZD0iZm9udF8wXzMyIj4KPC9nPgo8ZyBpZD0iZm9udF8wXzEwMSI+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KC4wMDEsMCwwLC4wMDEsMCwwKSIgZD0iTTU2MiAyOTZWMjUySDE0OUMxNTMgMTkwIDE3MSAxNDIgMjA1IDExMCAyMzggNzggMjg0IDYyIDM0NCA2MiAzNzggNjIgNDEyIDY2IDQ0NCA3NCA0NzYgODIgNTA5IDk1IDU0MSAxMTNWMjhDNTA5IDE0IDQ3NiAzIDQ0Mi0zIDQwOC05IDM3My0xMyAzMzktMTMgMjUxLTEzIDE4MiAxMiAxMzEgNjIgODAgMTEyIDU1IDE4MSA1NSAyNjggNTUgMzU3IDc5IDQyOCAxMjcgNDgxIDE3NSA1MzMgMjQxIDU2MCAzMjMgNTYwIDM5NyA1NjAgNDU1IDUzNiA0OTggNDg5IDU0MCA0NDEgNTYyIDM3NyA1NjIgMjk2Wk00NzIgMzIyQzQ3MSAzNzEgNDU3IDQxMCA0MzEgNDQwIDQwNCA0NjkgMzY4IDQ4NCAzMjQgNDg0IDI3NCA0ODQgMjM0IDQ2OSAyMDQgNDQxIDE3NCA0MTMgMTU2IDM3MyAxNTIgMzIySDQ3MloiLz4KPC9nPgo8ZyBpZD0iZm9udF8wXzExNCI+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KC4wMDEsMCwwLC4wMDEsMCwwKSIgZD0iTTQxMSA0NjNDNDAxIDQ2OSAzOTAgNDczIDM3OCA0NzYgMzY2IDQ3OCAzNTMgNDgwIDMzOSA0ODAgMjg4IDQ4MCAyNDkgNDYzIDIyMiA0MzAgMTk0IDM5NyAxODEgMzUwIDE4MSAyODhWMEg5MVY1NDdIMTgxVjQ2MkMxOTkgNDk1IDIyNCA1MjAgMjU0IDUzNiAyODQgNTUyIDMyMSA1NjAgMzY1IDU2MCAzNzEgNTYwIDM3OCA1NTkgMzg2IDU1OSAzOTMgNTU4IDQwMSA1NTcgNDExIDU1NVY0NjNaIi8+CjwvZz4KPGcgaWQ9ImZvbnRfMF80OCI+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KC4wMDEsMCwwLC4wMDEsMCwwKSIgZD0iTTMxOCA2NjRDMjY3IDY2NCAyMjkgNjM5IDIwMyA1ODkgMTc3IDUzOSAxNjUgNDY0IDE2NSAzNjQgMTY1IDI2NCAxNzcgMTg5IDIwMyAxMzkgMjI5IDg5IDI2NyA2NCAzMTggNjQgMzY5IDY0IDQwNyA4OSA0MzMgMTM5IDQ1OCAxODkgNDcxIDI2NCA0NzEgMzY0IDQ3MSA0NjQgNDU4IDUzOSA0MzMgNTg5IDQwNyA2MzkgMzY5IDY2NCAzMTggNjY0Wk0zMTggNzQyQzM5OSA3NDIgNDYxIDcwOSA1MDUgNjQ1IDU0OCA1ODAgNTcwIDQ4NiA1NzAgMzY0IDU3MCAyNDEgNTQ4IDE0NyA1MDUgODMgNDYxIDE5IDM5OS0xMyAzMTctMTMgMjM1LTEzIDE3MyAxOSAxMzAgODMgODcgMTQ3IDY2IDI0MSA2NiAzNjQgNjYgNDg2IDg3IDU4MCAxMzAgNjQ1IDE3MyA3MDkgMjM2IDc0MiAzMTggNzQyWiIvPgo8L2c+CjxnIGlkPSJmb250XzBfNzgiPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCguMDAxLDAsMCwuMDAxLDAsMCkiIGQ9Ik05OCA3MjlIMjMxTDU1NCAxMTlWNzI5SDY1MFYwSDUxN0wxOTQgNjEwVjBIOThWNzI5WiIvPgo8L2c+CjxnIGlkPSJmb250XzBfMTE3Ij4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoLjAwMSwwLDAsLjAwMSwwLDApIiBkPSJNODUgMjE2VjU0N0gxNzVWMjE5QzE3NSAxNjcgMTg1IDEyOSAyMDUgMTAzIDIyNSA3NyAyNTUgNjQgMjk2IDY0IDM0NCA2NCAzODMgNzkgNDExIDExMCA0MzkgMTQxIDQ1MyAxODMgNDUzIDIzN1Y1NDdINTQzVjBINDUzVjg0QzQzMSA1MCA0MDUgMjYgMzc3IDEwIDM0OC01IDMxNS0xMyAyNzctMTMgMjE0LTEzIDE2NiA2IDEzNCA0NSAxMDEgODMgODUgMTQwIDg1IDIxNlpNMzExIDU2MFY1NjBaIi8+CjwvZz4KPGcgaWQ9ImZvbnRfMF85OCI+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KC4wMDEsMCwwLC4wMDEsMCwwKSIgZD0iTTQ4NyAyNzNDNDg3IDMzOSA0NzMgMzkwIDQ0NiA0MjggNDE4IDQ2NiAzODEgNDg1IDMzNCA0ODUgMjg2IDQ4NSAyNDkgNDY2IDIyMiA0MjggMTk0IDM5MCAxODEgMzM5IDE4MSAyNzMgMTgxIDIwNyAxOTQgMTU1IDIyMiAxMTcgMjQ5IDc5IDI4NiA2MSAzMzQgNjEgMzgxIDYxIDQxOCA3OSA0NDYgMTE3IDQ3MyAxNTUgNDg3IDIwNyA0ODcgMjczWk0xODEgNDY0QzE5OSA0OTYgMjIzIDUyMCAyNTIgNTM2IDI4MSA1NTIgMzE2IDU2MCAzNTYgNTYwIDQyMiA1NjAgNDc2IDUzMyA1MTggNDgxIDU1OSA0MjggNTgwIDM1OSA1ODAgMjczIDU4MCAxODcgNTU5IDExNyA1MTggNjUgNDc2IDEzIDQyMi0xMyAzNTYtMTMgMzE2LTEzIDI4MS01IDI1MiAxMCAyMjMgMjUgMTk5IDQ5IDE4MSA4MlYwSDkxVjc2MEgxODFWNDY0WiIvPgo8L2c+CjxnIGlkPSJmb250XzBfMTAyIj4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoLjAwMSwwLDAsLjAwMSwwLDApIiBkPSJNMzcxIDc2MFY2ODVIMjg1QzI1MyA2ODUgMjMwIDY3OCAyMTggNjY1IDIwNSA2NTIgMTk5IDYyOSAxOTkgNTk1VjU0N0gzNDdWNDc3SDE5OVYwSDEwOVY0NzdIMjNWNTQ3SDEwOVY1ODVDMTA5IDY0NSAxMjMgNjkwIDE1MSA3MTggMTc5IDc0NiAyMjQgNzYwIDI4NiA3NjBIMzcxWiIvPgo8L2c+CjxnIGlkPSJmb250XzBfMTA3Ij4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoLjAwMSwwLDAsLjAwMSwwLDApIiBkPSJNOTEgNzYwSDE4MVYzMTFMNDQ5IDU0N0g1NjRMMjc0IDI5MSA1NzYgMEg0NTlMMTgxIDI2N1YwSDkxVjc2MFoiLz4KPC9nPgo8ZyBpZD0iZm9udF8wXzEwOCI+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KC4wMDEsMCwwLC4wMDEsMCwwKSIgZD0iTTk0IDc2MEgxODRWMEg5NFY3NjBaIi8+CjwvZz4KPGcgaWQ9ImZvbnRfMF8xMTUiPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCguMDAxLDAsMCwuMDAxLDAsMCkiIGQ9Ik00NDMgNTMxVjQ0NkM0MTcgNDU4IDM5MSA0NjggMzY0IDQ3NSAzMzYgNDgxIDMwOCA0ODUgMjc5IDQ4NSAyMzQgNDg1IDIwMCA0NzggMTc4IDQ2NCAxNTYgNDUwIDE0NSA0MzAgMTQ1IDQwMyAxNDUgMzgyIDE1MyAzNjYgMTY5IDM1NCAxODUgMzQyIDIxNyAzMzAgMjY1IDMyMEwyOTYgMzEzQzM2MCAyOTkgNDA1IDI3OSA0MzIgMjU1IDQ1OCAyMzAgNDcyIDE5NSA0NzIgMTUxIDQ3MiAxMDAgNDUyIDYwIDQxMiAzMSAzNzIgMSAzMTYtMTMgMjQ2LTEzIDIxNi0xMyAxODYtMTAgMTU0LTUgMTIyIDAgODkgOCA1NCAyMFYxMTNDODcgOTUgMTIwIDgyIDE1MiA3NCAxODQgNjUgMjE2IDYxIDI0OCA2MSAyOTAgNjEgMzIzIDY4IDM0NiA4MiAzNjggOTYgMzgwIDExNyAzODAgMTQ0IDM4MCAxNjggMzcxIDE4NyAzNTUgMjAwIDMzOSAyMTMgMzAzIDIyNiAyNDcgMjM4TDIxNiAyNDVDMTYwIDI1NyAxMTkgMjc1IDk1IDI5OSA3MCAzMjMgNTggMzU2IDU4IDM5OSA1OCA0NTAgNzYgNDkwIDExMiA1MTggMTQ4IDU0NiAyMDAgNTYwIDI2OCA1NjAgMzAxIDU2MCAzMzIgNTU3IDM2MiA1NTIgMzkxIDU0NyA0MTggNTQwIDQ0MyA1MzFaIi8+CjwvZz4KPGNsaXBQYXRoIGlkPSJjbGlwXzEiPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCgxLDAsMCwtMSwwLDMxMi4zOTc1KSIgZD0iTTM2LjUxOTM3NiAzMy40NzI1SDQ5OC44MjkzOVYyODkuMTEyNUgzNi41MTkzNzZaIi8+CjwvY2xpcFBhdGg+CjxjbGlwUGF0aCBpZD0iY2xpcF8yIj4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoMSwwLDAsLTEsMCwzMTIuMzk3NSkiIGQ9Ik0zNi41MTkzNzYgMzMuNDcyNUg0OTguODI5MzlWMjg5LjExMjVIMzYuNTE5Mzc2WiIvPgo8L2NsaXBQYXRoPgo8Y2xpcFBhdGggaWQ9ImNsaXBfMyI+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KDEsMCwwLC0xLDAsMzEyLjM5NzUpIiBkPSJNMzYuNTE5Mzc2IDMzLjQ3MjVINDk4LjgyOTM5VjI4OS4xMTI1SDM2LjUxOTM3NloiLz4KPC9jbGlwUGF0aD4KPGNsaXBQYXRoIGlkPSJjbGlwXzQiPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCgxLDAsMCwtMSwwLDMxMi4zOTc1KSIgZD0iTTM2LjUxOTM3NiAzMy40NzI1SDQ5OC44MjkzOVYyODkuMTEyNUgzNi41MTkzNzZaIi8+CjwvY2xpcFBhdGg+CjxjbGlwUGF0aCBpZD0iY2xpcF81Ij4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoMSwwLDAsLTEsMCwzMTIuMzk3NSkiIGQ9Ik0zNi41MTkzNzYgMzMuNDcyNUg0OTguODI5MzlWMjg5LjExMjVIMzYuNTE5Mzc2WiIvPgo8L2NsaXBQYXRoPgo8Y2xpcFBhdGggaWQ9ImNsaXBfNiI+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KDEsMCwwLC0xLDAsMzEyLjM5NzUpIiBkPSJNMzYuNTE5Mzc2IDMzLjQ3MjVINDk4LjgyOTM5VjI4OS4xMTI1SDM2LjUxOTM3NloiLz4KPC9jbGlwUGF0aD4KPGNsaXBQYXRoIGlkPSJjbGlwXzciPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCgxLDAsMCwtMSwwLDMxMi4zOTc1KSIgZD0iTTM2LjUxOTM3NiAzMy40NzI1SDQ5OC44MjkzOVYyODkuMTEyNUgzNi41MTkzNzZaIi8+CjwvY2xpcFBhdGg+CjxjbGlwUGF0aCBpZD0iY2xpcF84Ij4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoMSwwLDAsLTEsMCwzMTIuMzk3NSkiIGQ9Ik0zNi41MTkzNzYgMzMuNDcyNUg0OTguODI5MzlWMjg5LjExMjVIMzYuNTE5Mzc2WiIvPgo8L2NsaXBQYXRoPgo8Y2xpcFBhdGggaWQ9ImNsaXBfOSI+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KDEsMCwwLC0xLDAsMzEyLjM5NzUpIiBkPSJNMzYuNTE5Mzc2IDMzLjQ3MjVINDk4LjgyOTM5VjI4OS4xMTI1SDM2LjUxOTM3NloiLz4KPC9jbGlwUGF0aD4KPGNsaXBQYXRoIGlkPSJjbGlwXzEwIj4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoMSwwLDAsLTEsMCwzMTIuMzk3NSkiIGQ9Ik0zNi41MTkzNzYgMzMuNDcyNUg0OTguODI5MzlWMjg5LjExMjVIMzYuNTE5Mzc2WiIvPgo8L2NsaXBQYXRoPgo8Y2xpcFBhdGggaWQ9ImNsaXBfMTEiPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCgxLDAsMCwtMSwwLDMxMi4zOTc1KSIgZD0iTTM2LjUxOTM3NiAzMy40NzI1SDQ5OC44MjkzOVYyODkuMTEyNUgzNi41MTkzNzZaIi8+CjwvY2xpcFBhdGg+CjxjbGlwUGF0aCBpZD0iY2xpcF8xMiI+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KDEsMCwwLC0xLDAsMzEyLjM5NzUpIiBkPSJNMzYuNTE5Mzc2IDMzLjQ3MjVINDk4LjgyOTM5VjI4OS4xMTI1SDM2LjUxOTM3NloiLz4KPC9jbGlwUGF0aD4KPGNsaXBQYXRoIGlkPSJjbGlwXzEzIj4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoMSwwLDAsLTEsMCwzMTIuMzk3NSkiIGQ9Ik0zNi41MTkzNzYgMzMuNDcyNUg0OTguODI5MzlWMjg5LjExMjVIMzYuNTE5Mzc2WiIvPgo8L2NsaXBQYXRoPgo8Y2xpcFBhdGggaWQ9ImNsaXBfMTQiPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCgxLDAsMCwtMSwwLDMxMi4zOTc1KSIgZD0iTTM2LjUxOTM3NiAzMy40NzI1SDQ5OC44MjkzOVYyODkuMTEyNUgzNi41MTkzNzZaIi8+CjwvY2xpcFBhdGg+CjxjbGlwUGF0aCBpZD0iY2xpcF8xNSI+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KDEsMCwwLC0xLDAsMzEyLjM5NzUpIiBkPSJNMzYuNTE5Mzc2IDMzLjQ3MjVINDk4LjgyOTM5VjI4OS4xMTI1SDM2LjUxOTM3NloiLz4KPC9jbGlwUGF0aD4KPGNsaXBQYXRoIGlkPSJjbGlwXzE2Ij4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoMSwwLDAsLTEsMCwzMTIuMzk3NSkiIGQ9Ik0zNi41MTkzNzYgMzMuNDcyNUg0OTguODI5MzlWMjg5LjExMjVIMzYuNTE5Mzc2WiIvPgo8L2NsaXBQYXRoPgo8ZyBpZD0iZm9udF8wXzc1Ij4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoLjAwMSwwLDAsLjAwMSwwLDApIiBkPSJNOTggNzI5SDE5N1Y0MjFMNTI0IDcyOUg2NTFMMjg5IDM4OSA2NzcgMEg1NDdMMTk3IDM1MVYwSDk4VjcyOVoiLz4KPC9nPgo8ZyBpZD0iZm9udF8wXzExOCI+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KC4wMDEsMCwwLC4wMDEsMCwwKSIgZD0iTTMwIDU0N0gxMjVMMjk2IDg4IDQ2NyA1NDdINTYyTDM1NyAwSDIzNUwzMCA1NDdaIi8+CjwvZz4KPGcgaWQ9ImZvbnRfMF8xMDMiPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCguMDAxLDAsMCwuMDAxLDAsMCkiIGQ9Ik00NTQgMjgwQzQ1NCAzNDQgNDQwIDM5NSA0MTQgNDMxIDM4NyA0NjcgMzQ5IDQ4NSAzMDEgNDg1IDI1MyA0ODUgMjE1IDQ2NyAxODggNDMxIDE2MSAzOTUgMTQ4IDM0NCAxNDggMjgwIDE0OCAyMTUgMTYxIDE2NSAxODggMTI5IDIxNSA5MyAyNTMgNzUgMzAxIDc1IDM0OSA3NSAzODcgOTMgNDE0IDEyOSA0NDAgMTY1IDQ1NCAyMTUgNDU0IDI4MFpNNTQ0IDY4QzU0NC0yNCA1MjMtOTMgNDgyLTEzOSA0NDAtMTg0IDM3Ny0yMDcgMjkyLTIwNyAyNjAtMjA3IDIzMS0yMDQgMjAzLTIwMCAxNzUtMTk1IDE0Ny0xODggMTIxLTE3OFYtOTFDMTQ3LTEwNSAxNzMtMTE1IDE5OS0xMjIgMjI1LTEyOSAyNTEtMTMzIDI3OC0xMzMgMzM2LTEzMyAzODAtMTE3IDQxMC04NyA0MzktNTYgNDU0LTEwIDQ1NCA1MlY5NkM0MzUgNjQgNDExIDQwIDM4MiAyNCAzNTMgOCAzMTkgMCAyNzkgMCAyMTEgMCAxNTcgMjUgMTE2IDc2IDc1IDEyNyA1NSAxOTUgNTUgMjgwIDU1IDM2NCA3NSA0MzIgMTE2IDQ4MyAxNTcgNTM0IDIxMSA1NjAgMjc5IDU2MCAzMTkgNTYwIDM1MyA1NTIgMzgyIDUzNiA0MTEgNTIwIDQzNSA0OTYgNDU0IDQ2NFY1NDdINTQ0VjY4WiIvPgo8L2c+CjxnIGlkPSJmb250XzBfOTkiPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCguMDAxLDAsMCwuMDAxLDAsMCkiIGQ9Ik00ODggNTI2VjQ0MkM0NjIgNDU2IDQzNyA0NjYgNDExIDQ3MyAzODUgNDgwIDM2MCA0ODQgMzM0IDQ4NCAyNzYgNDg0IDIzMCA0NjUgMTk4IDQyOCAxNjYgMzkxIDE1MCAzMzkgMTUwIDI3MyAxNTAgMjA2IDE2NiAxNTQgMTk4IDExNyAyMzAgODAgMjc2IDYyIDMzNCA2MiAzNjAgNjIgMzg1IDY1IDQxMSA3MiA0MzcgNzkgNDYyIDkwIDQ4OCAxMDRWMjFDNDYyIDkgNDM2IDAgNDEwLTUgMzgzLTEwIDM1NC0xMyAzMjQtMTMgMjQyLTEzIDE3NiAxMiAxMjggNjQgNzkgMTE1IDU1IDE4NSA1NSAyNzMgNTUgMzYyIDc5IDQzMiAxMjggNDgzIDE3NyA1MzQgMjQ0IDU2MCAzMzAgNTYwIDM1OCA1NjAgMzg1IDU1NyA0MTEgNTUxIDQzNyA1NDUgNDYzIDUzNyA0ODggNTI2WiIvPgo8L2c+CjxnIGlkPSJmb250XzBfMTA0Ij4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoLjAwMSwwLDAsLjAwMSwwLDApIiBkPSJNNTQ5IDMzMFYwSDQ1OVYzMjdDNDU5IDM3OSA0NDggNDE3IDQyOCA0NDMgNDA4IDQ2OSAzNzggNDgyIDMzOCA0ODIgMjg5IDQ4MiAyNTEgNDY2IDIyMyA0MzUgMTk1IDQwNCAxODEgMzYyIDE4MSAzMDlWMEg5MVY3NjBIMTgxVjQ2MkMyMDIgNDk0IDIyNyA1MTkgMjU3IDUzNSAyODYgNTUxIDMyMCA1NjAgMzU4IDU2MCA0MjAgNTYwIDQ2OCA1NDAgNTAwIDUwMSA1MzIgNDYyIDU0OSA0MDUgNTQ5IDMzMFoiLz4KPC9nPgo8ZyBpZD0iZm9udF8wXzY1Ij4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoLjAwMSwwLDAsLjAwMSwwLDApIiBkPSJNMzQyIDYzMiAyMDggMjY5SDQ3NkwzNDIgNjMyWk0yODYgNzI5SDM5OEw2NzYgMEg1NzNMNTA3IDE4N0gxNzhMMTEyIDBIOEwyODYgNzI5WiIvPgo8L2c+CjxnIGlkPSJmb250XzBfMTIxIj4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoLjAwMSwwLDAsLjAwMSwwLDApIiBkPSJNMzIyLTUwQzI5Ni0xMTQgMjcxLTE1NyAyNDctMTc3IDIyMy0xOTcgMTkxLTIwNyAxNTEtMjA3SDc5Vi0xMzJIMTMyQzE1Ni0xMzIgMTc1LTEyNiAxODktMTE0IDIwMy0xMDIgMjE4LTc1IDIzNS0zMUwyNTEgOSAzMCA1NDdIMTI1TDI5NiAxMTkgNDY3IDU0N0g1NjJMMzIyLTUwWiIvPgo8L2c+CjxnIGlkPSJmb250XzBfMTAwIj4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoLjAwMSwwLDAsLjAwMSwwLDApIiBkPSJNNDU0IDQ2NFY3NjBINTQ0VjBINDU0VjgyQzQzNSA0OSA0MTEgMjUgMzgyIDEwIDM1My01IDMxOS0xMyAyNzktMTMgMjEzLTEzIDE1OSAxMyAxMTcgNjUgNzUgMTE3IDU1IDE4NyA1NSAyNzMgNTUgMzU5IDc1IDQyOCAxMTcgNDgxIDE1OSA1MzMgMjEzIDU2MCAyNzkgNTYwIDMxOSA1NjAgMzUzIDU1MiAzODIgNTM2IDQxMSA1MjAgNDM1IDQ5NiA0NTQgNDY0Wk0xNDggMjczQzE0OCAyMDcgMTYxIDE1NSAxODggMTE3IDIxNSA3OSAyNTIgNjEgMzAwIDYxIDM0OCA2MSAzODUgNzkgNDEzIDExNyA0NDAgMTU1IDQ1NCAyMDcgNDU0IDI3MyA0NTQgMzM5IDQ0MCAzOTAgNDEzIDQyOCAzODUgNDY2IDM0OCA0ODUgMzAwIDQ4NSAyNTIgNDg1IDIxNSA0NjYgMTg4IDQyOCAxNjEgMzkwIDE0OCAzMzkgMTQ4IDI3M1oiLz4KPC9nPgo8ZyBpZD0iZm9udF8wXzgzIj4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoLjAwMSwwLDAsLjAwMSwwLDApIiBkPSJNNTM1IDcwNVY2MDlDNDk3IDYyNyA0NjIgNjQwIDQyOSA2NDkgMzk1IDY1NyAzNjMgNjYyIDMzMyA2NjIgMjc5IDY2MiAyMzcgNjUxIDIwOCA2MzEgMTc5IDYxMCAxNjUgNTgwIDE2NSA1NDIgMTY1IDUxMCAxNzQgNDg1IDE5NCA0NjkgMjEzIDQ1MiAyNTAgNDM5IDMwNCA0MjlMMzY0IDQxN0M0MzcgNDAzIDQ5MSAzNzggNTI2IDM0MyA1NjEgMzA3IDU3OSAyNjAgNTc5IDIwMSA1NzkgMTMwIDU1NSA3NyA1MDggNDEgNDYwIDUgMzkxLTEzIDMwMC0xMyAyNjUtMTMgMjI4LTkgMTg5LTIgMTUwIDUgMTEwIDE2IDY5IDMyVjEzNEMxMDkgMTExIDE0OCA5NCAxODYgODMgMjI0IDcxIDI2MiA2NiAzMDAgNjYgMzU2IDY2IDM5OSA3NyA0MzAgOTkgNDYwIDEyMSA0NzYgMTUyIDQ3NiAxOTQgNDc2IDIzMCA0NjUgMjU4IDQ0MyAyNzggNDIxIDI5OCAzODUgMzEzIDMzNSAzMjNMMjc1IDMzNUMyMDEgMzQ5IDE0OCAzNzIgMTE1IDQwNCA4MiA0MzUgNjYgNDc4IDY2IDUzNCA2NiA1OTggODggNjQ5IDEzNCA2ODYgMTc5IDcyMyAyNDIgNzQyIDMyMiA3NDIgMzU2IDc0MiAzOTAgNzM5IDQyNiA3MzMgNDYxIDcyNyA0OTcgNzE3IDUzNSA3MDVaIi8+CjwvZz4KPGcgaWQ9ImZvbnRfMF82MiI+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KC4wMDEsMCwwLC4wMDEsMCwwKSIgZD0iTTEwNiA0OTJWNTgxTDczMiAzNTRWMjczTDEwNiA0NlYxMzVMNjA5IDMxMyAxMDYgNDkyWiIvPgo8L2c+CjxnIGlkPSJmb250XzBfMzciPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCguMDAxLDAsMCwuMDAxLDAsMCkiIGQ9Ik03MjcgMzIxQzY5OSAzMjEgNjc2IDMwOSA2NjAgMjg1IDY0NCAyNjEgNjM2IDIyNyA2MzYgMTg0IDYzNiAxNDIgNjQ0IDEwOCA2NjAgODQgNjc2IDYwIDY5OSA0OCA3MjcgNDggNzU1IDQ4IDc3NyA2MCA3OTMgODQgODA5IDEwOCA4MTcgMTQyIDgxNyAxODQgODE3IDIyNiA4MDkgMjYwIDc5MyAyODQgNzc3IDMwOCA3NTUgMzIxIDcyNyAzMjFaTTcyNyAzODNDNzc4IDM4MyA4MTkgMzY1IDg0OSAzMjkgODc5IDI5MyA4OTUgMjQ0IDg5NSAxODQgODk1IDEyMyA4NzkgNzUgODQ5IDQwIDgxOSA0IDc3OC0xMyA3MjctMTMgNjc1LTEzIDYzMyA0IDYwMyA0MCA1NzMgNzUgNTU4IDEyMyA1NTggMTg0IDU1OCAyNDUgNTczIDI5MyA2MDMgMzI5IDYzMyAzNjUgNjc1IDM4MyA3MjcgMzgzWk0yMjMgNjgwQzE5NSA2ODAgMTczIDY2NyAxNTcgNjQzIDE0MSA2MTkgMTMzIDU4NiAxMzMgNTQ0IDEzMyA1MDAgMTQxIDQ2NyAxNTcgNDQzIDE3MyA0MTkgMTk1IDQwNyAyMjMgNDA3IDI1MSA0MDcgMjc0IDQxOSAyOTAgNDQzIDMwNiA0NjcgMzE0IDUwMCAzMTQgNTQ0IDMxNCA1ODYgMzA1IDYxOSAyODkgNjQzIDI3MyA2NjcgMjUxIDY4MCAyMjMgNjgwWk02NjQgNzQySDc0MkwyODYtMTNIMjA4TDY2NCA3NDJaTTIyMyA3NDJDMjc0IDc0MiAzMTUgNzI0IDM0NiA2ODggMzc2IDY1MiAzOTIgNjA0IDM5MiA1NDQgMzkyIDQ4MiAzNzYgNDM0IDM0NiAzOTggMzE2IDM2MiAyNzUgMzQ1IDIyMyAzNDUgMTcxIDM0NSAxMzAgMzYyIDEwMCAzOTggNzAgNDM0IDU1IDQ4MiA1NSA1NDQgNTUgNjA0IDcwIDY1MiAxMDAgNjg4IDEzMCA3MjQgMTcxIDc0MiAyMjMgNzQyWiIvPgo8L2c+CjwvZGVmcz4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoMSwwLDAsLTEsMCwzMTIuMzk3NSkiIGQ9Ik0wIDBINTAwLjk4OTM5VjMxMi4zOTc1SDBaIiBmaWxsPSIjZmZmZmZmIi8+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KDEsMCwwLC0xLDAsMzEyLjM5NzUpIiBkPSJNMzYuNTE5Mzc2IDMzLjQ3MjVINDk4LjgyOTM5VjI4OS4xMTI1SDM2LjUxOTM3NloiIGZpbGw9IiNmZmZmZmYiLz4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoMSwwLDAsLTEsMCwzMTIuMzk3NSkiIGQ9Ik03OC4xMTQyOCAzMy40NzI1VjI5Ljk3MjUiIGZpbGw9IiM5OTk5OTkiLz4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoMSwwLDAsLTEsMCwzMTIuMzk3NSkiIHN0cm9rZS13aWR0aD0iLjgiIHN0cm9rZS1saW5lY2FwPSJidXR0IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBmaWxsPSJub25lIiBzdHJva2U9IiM5OTk5OTkiIGQ9Ik03OC4xMTQyOCAzMy40NzI1VjI5Ljk3MjUiLz4KPHVzZSBkYXRhLXRleHQ9IjEiIHhsaW5rOmhyZWY9IiNmb250XzBfNDkiIHRyYW5zZm9ybT0ibWF0cml4KDEwLDAsMCwtMTAsNzQuOTM0NTg5LDI5My41MTg3NSkiLz4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoMSwwLDAsLTEsMCwzMTIuMzk3NSkiIGQ9Ik0xMzIuMjc0MyAzMy40NzI1VjI5Ljk3MjUiIGZpbGw9IiM5OTk5OTkiLz4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoMSwwLDAsLTEsMCwzMTIuMzk3NSkiIHN0cm9rZS13aWR0aD0iLjgiIHN0cm9rZS1saW5lY2FwPSJidXR0IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBmaWxsPSJub25lIiBzdHJva2U9IiM5OTk5OTkiIGQ9Ik0xMzIuMjc0MyAzMy40NzI1VjI5Ljk3MjUiLz4KPHVzZSBkYXRhLXRleHQ9IjIiIHhsaW5rOmhyZWY9IiNmb250XzBfNTAiIHRyYW5zZm9ybT0ibWF0cml4KDEwLDAsMCwtMTAsMTI5LjA5NDYyLDI5My41MTg3NSkiLz4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoMSwwLDAsLTEsMCwzMTIuMzk3NSkiIGQ9Ik0xODYuNDM0MzMgMzMuNDcyNVYyOS45NzI1IiBmaWxsPSIjOTk5OTk5Ii8+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KDEsMCwwLC0xLDAsMzEyLjM5NzUpIiBzdHJva2Utd2lkdGg9Ii44IiBzdHJva2UtbGluZWNhcD0iYnV0dCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjOTk5OTk5IiBkPSJNMTg2LjQzNDMzIDMzLjQ3MjVWMjkuOTcyNSIvPgo8dXNlIGRhdGEtdGV4dD0iMyIgeGxpbms6aHJlZj0iI2ZvbnRfMF81MSIgdHJhbnNmb3JtPSJtYXRyaXgoMTAsMCwwLC0xMCwxODMuMjU0NjQsMjkzLjUxODc1KSIvPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCgxLDAsMCwtMSwwLDMxMi4zOTc1KSIgZD0iTTI0MC41OTQzNiAzMy40NzI1VjI5Ljk3MjUiIGZpbGw9IiM5OTk5OTkiLz4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoMSwwLDAsLTEsMCwzMTIuMzk3NSkiIHN0cm9rZS13aWR0aD0iLjgiIHN0cm9rZS1saW5lY2FwPSJidXR0IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBmaWxsPSJub25lIiBzdHJva2U9IiM5OTk5OTkiIGQ9Ik0yNDAuNTk0MzYgMzMuNDcyNVYyOS45NzI1Ii8+Cjx1c2UgZGF0YS10ZXh0PSI0IiB4bGluazpocmVmPSIjZm9udF8wXzUyIiB0cmFuc2Zvcm09Im1hdHJpeCgxMCwwLDAsLTEwLDIzNy40MTQ2OCwyOTMuNTE4NzUpIi8+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KDEsMCwwLC0xLDAsMzEyLjM5NzUpIiBkPSJNMjk0Ljc1NDQgMzMuNDcyNVYyOS45NzI1IiBmaWxsPSIjOTk5OTk5Ii8+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KDEsMCwwLC0xLDAsMzEyLjM5NzUpIiBzdHJva2Utd2lkdGg9Ii44IiBzdHJva2UtbGluZWNhcD0iYnV0dCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjOTk5OTk5IiBkPSJNMjk0Ljc1NDQgMzMuNDcyNVYyOS45NzI1Ii8+Cjx1c2UgZGF0YS10ZXh0PSI1IiB4bGluazpocmVmPSIjZm9udF8wXzUzIiB0cmFuc2Zvcm09Im1hdHJpeCgxMCwwLDAsLTEwLDI5MS41NzQ3LDI5My41MTg3NSkiLz4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoMSwwLDAsLTEsMCwzMTIuMzk3NSkiIGQ9Ik0zNDguOTE0NDQgMzMuNDcyNVYyOS45NzI1IiBmaWxsPSIjOTk5OTk5Ii8+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KDEsMCwwLC0xLDAsMzEyLjM5NzUpIiBzdHJva2Utd2lkdGg9Ii44IiBzdHJva2UtbGluZWNhcD0iYnV0dCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjOTk5OTk5IiBkPSJNMzQ4LjkxNDQ0IDMzLjQ3MjVWMjkuOTcyNSIvPgo8dXNlIGRhdGEtdGV4dD0iNiIgeGxpbms6aHJlZj0iI2ZvbnRfMF81NCIgdHJhbnNmb3JtPSJtYXRyaXgoMTAsMCwwLC0xMCwzNDUuNzM0NzUsMjkzLjUxODc1KSIvPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCgxLDAsMCwtMSwwLDMxMi4zOTc1KSIgZD0iTTQwMy4wNzQ0NCAzMy40NzI1VjI5Ljk3MjUiIGZpbGw9IiM5OTk5OTkiLz4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoMSwwLDAsLTEsMCwzMTIuMzk3NSkiIHN0cm9rZS13aWR0aD0iLjgiIHN0cm9rZS1saW5lY2FwPSJidXR0IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBmaWxsPSJub25lIiBzdHJva2U9IiM5OTk5OTkiIGQ9Ik00MDMuMDc0NDQgMzMuNDcyNVYyOS45NzI1Ii8+Cjx1c2UgZGF0YS10ZXh0PSI3IiB4bGluazpocmVmPSIjZm9udF8wXzU1IiB0cmFuc2Zvcm09Im1hdHJpeCgxMCwwLDAsLTEwLDM5OS44OTQ3NiwyOTMuNTE4NzUpIi8+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KDEsMCwwLC0xLDAsMzEyLjM5NzUpIiBkPSJNNDU3LjIzNDQ4IDMzLjQ3MjVWMjkuOTcyNSIgZmlsbD0iIzk5OTk5OSIvPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCgxLDAsMCwtMSwwLDMxMi4zOTc1KSIgc3Ryb2tlLXdpZHRoPSIuOCIgc3Ryb2tlLWxpbmVjYXA9ImJ1dHQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzk5OTk5OSIgZD0iTTQ1Ny4yMzQ0OCAzMy40NzI1VjI5Ljk3MjUiLz4KPHVzZSBkYXRhLXRleHQ9IjgiIHhsaW5rOmhyZWY9IiNmb250XzBfNTYiIHRyYW5zZm9ybT0ibWF0cml4KDEwLDAsMCwtMTAsNDU0LjA1NDc5LDI5My41MTg3NSkiLz4KPHVzZSBkYXRhLXRleHQ9Ik8iIHhsaW5rOmhyZWY9IiNmb250XzBfNzkiIHRyYW5zZm9ybT0ibWF0cml4KDExLDAsMCwtMTEsMjA3LjQ4Njg4LDMwNy45NTYyNSkiLz4KPHVzZSBkYXRhLXRleHQ9InAiIHhsaW5rOmhyZWY9IiNmb250XzBfMTEyIiB0cmFuc2Zvcm09Im1hdHJpeCgxMSwwLDAsLTExLDIxNi4xNDM4OCwzMDcuOTU2MjUpIi8+Cjx1c2UgZGF0YS10ZXh0PSJ0IiB4bGluazpocmVmPSIjZm9udF8wXzExNiIgdHJhbnNmb3JtPSJtYXRyaXgoMTEsMCwwLC0xMSwyMjMuMTI4ODgsMzA3Ljk1NjI1KSIvPgo8dXNlIGRhdGEtdGV4dD0iaSIgeGxpbms6aHJlZj0iI2ZvbnRfMF8xMDUiIHRyYW5zZm9ybT0ibWF0cml4KDExLDAsMCwtMTEsMjI3LjQ0MDg5LDMwNy45NTYyNSkiLz4KPHVzZSBkYXRhLXRleHQ9Im0iIHhsaW5rOmhyZWY9IiNmb250XzBfMTA5IiB0cmFuc2Zvcm09Im1hdHJpeCgxMSwwLDAsLTExLDIzMC40OTg4OSwzMDcuOTU2MjUpIi8+Cjx1c2UgZGF0YS10ZXh0PSJpIiB4bGluazpocmVmPSIjZm9udF8wXzEwNSIgdHJhbnNmb3JtPSJtYXRyaXgoMTEsMCwwLC0xMSwyNDEuMjEyODksMzA3Ljk1NjI1KSIvPgo8dXNlIGRhdGEtdGV4dD0ieiIgeGxpbms6aHJlZj0iI2ZvbnRfMF8xMjIiIHRyYW5zZm9ybT0ibWF0cml4KDExLDAsMCwtMTEsMjQ0LjI3MDg4LDMwNy45NTYyNSkiLz4KPHVzZSBkYXRhLXRleHQ9ImEiIHhsaW5rOmhyZWY9IiNmb250XzBfOTciIHRyYW5zZm9ybT0ibWF0cml4KDExLDAsMCwtMTEsMjUwLjA0NTg5LDMwNy45NTYyNSkiLz4KPHVzZSBkYXRhLXRleHQ9InQiIHhsaW5rOmhyZWY9IiNmb250XzBfMTE2IiB0cmFuc2Zvcm09Im1hdHJpeCgxMSwwLDAsLTExLDI1Ni43ODg4OSwzMDcuOTU2MjUpIi8+Cjx1c2UgZGF0YS10ZXh0PSJpIiB4bGluazpocmVmPSIjZm9udF8wXzEwNSIgdHJhbnNmb3JtPSJtYXRyaXgoMTEsMCwwLC0xMSwyNjEuMTAwOSwzMDcuOTU2MjUpIi8+Cjx1c2UgZGF0YS10ZXh0PSJvIiB4bGluazpocmVmPSIjZm9udF8wXzExMSIgdHJhbnNmb3JtPSJtYXRyaXgoMTEsMCwwLC0xMSwyNjQuMTU4ODgsMzA3Ljk1NjI1KSIvPgo8dXNlIGRhdGEtdGV4dD0ibiIgeGxpbms6aHJlZj0iI2ZvbnRfMF8xMTAiIHRyYW5zZm9ybT0ibWF0cml4KDExLDAsMCwtMTEsMjcwLjg5MDg4LDMwNy45NTYyNSkiLz4KPHVzZSBkYXRhLXRleHQ9IiAiIHhsaW5rOmhyZWY9IiNmb250XzBfMzIiIHRyYW5zZm9ybT0ibWF0cml4KDExLDAsMCwtMTEsMjc3Ljg2NDg4LDMwNy45NTYyNSkiLz4KPHVzZSBkYXRhLXRleHQ9ImkiIHhsaW5rOmhyZWY9IiNmb250XzBfMTA1IiB0cmFuc2Zvcm09Im1hdHJpeCgxMSwwLDAsLTExLDI4MS4zNjI4OSwzMDcuOTU2MjUpIi8+Cjx1c2UgZGF0YS10ZXh0PSJ0IiB4bGluazpocmVmPSIjZm9udF8wXzExNiIgdHJhbnNmb3JtPSJtYXRyaXgoMTEsMCwwLC0xMSwyODQuNDIwOSwzMDcuOTU2MjUpIi8+Cjx1c2UgZGF0YS10ZXh0PSJlIiB4bGluazpocmVmPSIjZm9udF8wXzEwMSIgdHJhbnNmb3JtPSJtYXRyaXgoMTEsMCwwLC0xMSwyODguNzMyODksMzA3Ljk1NjI1KSIvPgo8dXNlIGRhdGEtdGV4dD0iciIgeGxpbms6aHJlZj0iI2ZvbnRfMF8xMTQiIHRyYW5zZm9ybT0ibWF0cml4KDExLDAsMCwtMTEsMjk1LjQ5Nzg3LDMwNy45NTYyNSkiLz4KPHVzZSBkYXRhLXRleHQ9ImEiIHhsaW5rOmhyZWY9IiNmb250XzBfOTciIHRyYW5zZm9ybT0ibWF0cml4KDExLDAsMCwtMTEsMzAwLjAxODg3LDMwNy45NTYyNSkiLz4KPHVzZSBkYXRhLXRleHQ9InQiIHhsaW5rOmhyZWY9IiNmb250XzBfMTE2IiB0cmFuc2Zvcm09Im1hdHJpeCgxMSwwLDAsLTExLDMwNi43NjE4OCwzMDcuOTU2MjUpIi8+Cjx1c2UgZGF0YS10ZXh0PSJpIiB4bGluazpocmVmPSIjZm9udF8wXzEwNSIgdHJhbnNmb3JtPSJtYXRyaXgoMTEsMCwwLC0xMSwzMTEuMDczODksMzA3Ljk1NjI1KSIvPgo8dXNlIGRhdGEtdGV4dD0ibyIgeGxpbms6aHJlZj0iI2ZvbnRfMF8xMTEiIHRyYW5zZm9ybT0ibWF0cml4KDExLDAsMCwtMTEsMzE0LjEzMTksMzA3Ljk1NjI1KSIvPgo8dXNlIGRhdGEtdGV4dD0ibiIgeGxpbms6aHJlZj0iI2ZvbnRfMF8xMTAiIHRyYW5zZm9ybT0ibWF0cml4KDExLDAsMCwtMTEsMzIwLjg2MzksMzA3Ljk1NjI1KSIvPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCgxLDAsMCwtMSwwLDMxMi4zOTc1KSIgZD0iTTM2LjUxOTM3NiAzMy40NzI1SDMzLjAxOTM3NiIgZmlsbD0iIzk5OTk5OSIvPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCgxLDAsMCwtMSwwLDMxMi4zOTc1KSIgc3Ryb2tlLXdpZHRoPSIuOCIgc3Ryb2tlLWxpbmVjYXA9ImJ1dHQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzk5OTk5OSIgZD0iTTM2LjUxOTM3NiAzMy40NzI1SDMzLjAxOTM3NiIvPgo8dXNlIGRhdGEtdGV4dD0iMCIgeGxpbms6aHJlZj0iI2ZvbnRfMF80OCIgdHJhbnNmb3JtPSJtYXRyaXgoMTAsMCwwLC0xMCwyMy4xNiwyODIuNzIxODcpIi8+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KDEsMCwwLC0xLDAsMzEyLjM5NzUpIiBkPSJNMzYuNTE5Mzc2IDY3LjEwOTM0OEgzMy4wMTkzNzYiIGZpbGw9IiM5OTk5OTkiLz4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoMSwwLDAsLTEsMCwzMTIuMzk3NSkiIHN0cm9rZS13aWR0aD0iLjgiIHN0cm9rZS1saW5lY2FwPSJidXR0IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBmaWxsPSJub25lIiBzdHJva2U9IiM5OTk5OTkiIGQ9Ik0zNi41MTkzNzYgNjcuMTA5MzQ4SDMzLjAxOTM3NiIvPgo8dXNlIGRhdGEtdGV4dD0iNSIgeGxpbms6aHJlZj0iI2ZvbnRfMF81MyIgdHJhbnNmb3JtPSJtYXRyaXgoMTAsMCwwLC0xMCwyMy4xNiwyNDkuMDg1MDIpIi8+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KDEsMCwwLC0xLDAsMzEyLjM5NzUpIiBkPSJNMzYuNTE5Mzc2IDEwMC43NDYxODlIMzMuMDE5Mzc2IiBmaWxsPSIjOTk5OTk5Ii8+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KDEsMCwwLC0xLDAsMzEyLjM5NzUpIiBzdHJva2Utd2lkdGg9Ii44IiBzdHJva2UtbGluZWNhcD0iYnV0dCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjOTk5OTk5IiBkPSJNMzYuNTE5Mzc2IDEwMC43NDYxODlIMzMuMDE5Mzc2Ii8+Cjx1c2UgZGF0YS10ZXh0PSIxIiB4bGluazpocmVmPSIjZm9udF8wXzQ5IiB0cmFuc2Zvcm09Im1hdHJpeCgxMCwwLDAsLTEwLDE2LjgwMDYyNSwyMTUuNDQ4MTgpIi8+Cjx1c2UgZGF0YS10ZXh0PSIwIiB4bGluazpocmVmPSIjZm9udF8wXzQ4IiB0cmFuc2Zvcm09Im1hdHJpeCgxMCwwLDAsLTEwLDIzLjE2MDYyNiwyMTUuNDQ4MTgpIi8+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KDEsMCwwLC0xLDAsMzEyLjM5NzUpIiBkPSJNMzYuNTE5Mzc2IDEzNC4zODMwM0gzMy4wMTkzNzYiIGZpbGw9IiM5OTk5OTkiLz4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoMSwwLDAsLTEsMCwzMTIuMzk3NSkiIHN0cm9rZS13aWR0aD0iLjgiIHN0cm9rZS1saW5lY2FwPSJidXR0IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBmaWxsPSJub25lIiBzdHJva2U9IiM5OTk5OTkiIGQ9Ik0zNi41MTkzNzYgMTM0LjM4MzAzSDMzLjAxOTM3NiIvPgo8dXNlIGRhdGEtdGV4dD0iMSIgeGxpbms6aHJlZj0iI2ZvbnRfMF80OSIgdHJhbnNmb3JtPSJtYXRyaXgoMTAsMCwwLC0xMCwxNi44MDA2MjUsMTgxLjgxMTM0KSIvPgo8dXNlIGRhdGEtdGV4dD0iNSIgeGxpbms6aHJlZj0iI2ZvbnRfMF81MyIgdHJhbnNmb3JtPSJtYXRyaXgoMTAsMCwwLC0xMCwyMy4xNjA2MjYsMTgxLjgxMTM0KSIvPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCgxLDAsMCwtMSwwLDMxMi4zOTc1KSIgZD0iTTM2LjUxOTM3NiAxNjguMDE5ODdIMzMuMDE5Mzc2IiBmaWxsPSIjOTk5OTk5Ii8+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KDEsMCwwLC0xLDAsMzEyLjM5NzUpIiBzdHJva2Utd2lkdGg9Ii44IiBzdHJva2UtbGluZWNhcD0iYnV0dCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjOTk5OTk5IiBkPSJNMzYuNTE5Mzc2IDE2OC4wMTk4N0gzMy4wMTkzNzYiLz4KPHVzZSBkYXRhLXRleHQ9IjIiIHhsaW5rOmhyZWY9IiNmb250XzBfNTAiIHRyYW5zZm9ybT0ibWF0cml4KDEwLDAsMCwtMTAsMTYuODAwNjI1LDE0OC4xNzQ1KSIvPgo8dXNlIGRhdGEtdGV4dD0iMCIgeGxpbms6aHJlZj0iI2ZvbnRfMF80OCIgdHJhbnNmb3JtPSJtYXRyaXgoMTAsMCwwLC0xMCwyMy4xNjA2MjYsMTQ4LjE3NDUpIi8+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KDEsMCwwLC0xLDAsMzEyLjM5NzUpIiBkPSJNMzYuNTE5Mzc2IDIwMS42NTY3MUgzMy4wMTkzNzYiIGZpbGw9IiM5OTk5OTkiLz4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoMSwwLDAsLTEsMCwzMTIuMzk3NSkiIHN0cm9rZS13aWR0aD0iLjgiIHN0cm9rZS1saW5lY2FwPSJidXR0IiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBmaWxsPSJub25lIiBzdHJva2U9IiM5OTk5OTkiIGQ9Ik0zNi41MTkzNzYgMjAxLjY1NjcxSDMzLjAxOTM3NiIvPgo8dXNlIGRhdGEtdGV4dD0iMiIgeGxpbms6aHJlZj0iI2ZvbnRfMF81MCIgdHJhbnNmb3JtPSJtYXRyaXgoMTAsMCwwLC0xMCwxNi44MDA2MjUsMTE0LjUzNzY2KSIvPgo8dXNlIGRhdGEtdGV4dD0iNSIgeGxpbms6aHJlZj0iI2ZvbnRfMF81MyIgdHJhbnNmb3JtPSJtYXRyaXgoMTAsMCwwLC0xMCwyMy4xNjA2MjYsMTE0LjUzNzY2KSIvPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCgxLDAsMCwtMSwwLDMxMi4zOTc1KSIgZD0iTTM2LjUxOTM3NiAyMzUuMjkzNTVIMzMuMDE5Mzc2IiBmaWxsPSIjOTk5OTk5Ii8+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KDEsMCwwLC0xLDAsMzEyLjM5NzUpIiBzdHJva2Utd2lkdGg9Ii44IiBzdHJva2UtbGluZWNhcD0iYnV0dCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjOTk5OTk5IiBkPSJNMzYuNTE5Mzc2IDIzNS4yOTM1NUgzMy4wMTkzNzYiLz4KPHVzZSBkYXRhLXRleHQ9IjMiIHhsaW5rOmhyZWY9IiNmb250XzBfNTEiIHRyYW5zZm9ybT0ibWF0cml4KDEwLDAsMCwtMTAsMTYuODAwNjI1LDgwLjkwMDgyKSIvPgo8dXNlIGRhdGEtdGV4dD0iMCIgeGxpbms6aHJlZj0iI2ZvbnRfMF80OCIgdHJhbnNmb3JtPSJtYXRyaXgoMTAsMCwwLC0xMCwyMy4xNjA2MjYsODAuOTAwODIpIi8+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KDEsMCwwLC0xLDAsMzEyLjM5NzUpIiBkPSJNMzYuNTE5Mzc2IDI2OC45MzA0SDMzLjAxOTM3NiIgZmlsbD0iIzk5OTk5OSIvPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCgxLDAsMCwtMSwwLDMxMi4zOTc1KSIgc3Ryb2tlLXdpZHRoPSIuOCIgc3Ryb2tlLWxpbmVjYXA9ImJ1dHQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzk5OTk5OSIgZD0iTTM2LjUxOTM3NiAyNjguOTMwNEgzMy4wMTkzNzYiLz4KPHVzZSBkYXRhLXRleHQ9IjMiIHhsaW5rOmhyZWY9IiNmb250XzBfNTEiIHRyYW5zZm9ybT0ibWF0cml4KDEwLDAsMCwtMTAsMTYuODAwNjI1LDQ3LjI2Mzk3OCkiLz4KPHVzZSBkYXRhLXRleHQ9IjUiIHhsaW5rOmhyZWY9IiNmb250XzBfNTMiIHRyYW5zZm9ybT0ibWF0cml4KDEwLDAsMCwtMTAsMjMuMTYwNjI2LDQ3LjI2Mzk3OCkiLz4KPHVzZSBkYXRhLXRleHQ9Ik4iIHhsaW5rOmhyZWY9IiNmb250XzBfNzgiIHRyYW5zZm9ybT0ibWF0cml4KDAsLTExLC0xMSwtMCwxMC41MTkzNzUsMjAxLjgwMDMxKSIvPgo8dXNlIGRhdGEtdGV4dD0idSIgeGxpbms6aHJlZj0iI2ZvbnRfMF8xMTciIHRyYW5zZm9ybT0ibWF0cml4KDAsLTExLC0xMSwtMCwxMC41MTkzNzUsMTkzLjU3MjMxKSIvPgo8dXNlIGRhdGEtdGV4dD0ibSIgeGxpbms6aHJlZj0iI2ZvbnRfMF8xMDkiIHRyYW5zZm9ybT0ibWF0cml4KDAsLTExLC0xMSwtMCwxMC41MTkzNzUsMTg2LjU5ODMyKSIvPgo8dXNlIGRhdGEtdGV4dD0iYiIgeGxpbms6aHJlZj0iI2ZvbnRfMF85OCIgdHJhbnNmb3JtPSJtYXRyaXgoMCwtMTEsLTExLC0wLDEwLjUxOTM3NSwxNzUuODg0MzEpIi8+Cjx1c2UgZGF0YS10ZXh0PSJlIiB4bGluazpocmVmPSIjZm9udF8wXzEwMSIgdHJhbnNmb3JtPSJtYXRyaXgoMCwtMTEsLTExLC0wLDEwLjUxOTM3NSwxNjguODk5MykiLz4KPHVzZSBkYXRhLXRleHQ9InIiIHhsaW5rOmhyZWY9IiNmb250XzBfMTE0IiB0cmFuc2Zvcm09Im1hdHJpeCgwLC0xMSwtMTEsLTAsMTAuNTE5Mzc1LDE2Mi4xMzQzMSkiLz4KPHVzZSBkYXRhLXRleHQ9IiAiIHhsaW5rOmhyZWY9IiNmb250XzBfMzIiIHRyYW5zZm9ybT0ibWF0cml4KDAsLTExLC0xMSwtMCwxMC41MTkzNzUsMTU3LjYxMzMxKSIvPgo8dXNlIGRhdGEtdGV4dD0ibyIgeGxpbms6aHJlZj0iI2ZvbnRfMF8xMTEiIHRyYW5zZm9ybT0ibWF0cml4KDAsLTExLC0xMSwtMCwxMC41MTkzNzUsMTU0LjExNTMxKSIvPgo8dXNlIGRhdGEtdGV4dD0iZiIgeGxpbms6aHJlZj0iI2ZvbnRfMF8xMDIiIHRyYW5zZm9ybT0ibWF0cml4KDAsLTExLC0xMSwtMCwxMC41MTkzNzUsMTQ3LjM4MzMpIi8+Cjx1c2UgZGF0YS10ZXh0PSIgIiB4bGluazpocmVmPSIjZm9udF8wXzMyIiB0cmFuc2Zvcm09Im1hdHJpeCgwLC0xMSwtMTEsLTAsMTAuNTE5Mzc1LDE0My41MTEzKSIvPgo8dXNlIGRhdGEtdGV4dD0iayIgeGxpbms6aHJlZj0iI2ZvbnRfMF8xMDciIHRyYW5zZm9ybT0ibWF0cml4KDAsLTExLC0xMSwtMCwxMC41MTkzNzUsMTQwLjAxMzMpIi8+Cjx1c2UgZGF0YS10ZXh0PSJlIiB4bGluazpocmVmPSIjZm9udF8wXzEwMSIgdHJhbnNmb3JtPSJtYXRyaXgoMCwtMTEsLTExLC0wLDEwLjUxOTM3NSwxMzQuMDM0OTMpIi8+Cjx1c2UgZGF0YS10ZXh0PSJyIiB4bGluazpocmVmPSIjZm9udF8wXzExNCIgdHJhbnNmb3JtPSJtYXRyaXgoMCwtMTEsLTExLC0wLDEwLjUxOTM3NSwxMjcuMjY5OTMpIi8+Cjx1c2UgZGF0YS10ZXh0PSJuIiB4bGluazpocmVmPSIjZm9udF8wXzExMCIgdHJhbnNmb3JtPSJtYXRyaXgoMCwtMTEsLTExLC0wLDEwLjUxOTM3NSwxMjIuOTM2NDMpIi8+Cjx1c2UgZGF0YS10ZXh0PSJlIiB4bGluazpocmVmPSIjZm9udF8wXzEwMSIgdHJhbnNmb3JtPSJtYXRyaXgoMCwtMTEsLTExLC0wLDEwLjUxOTM3NSwxMTUuOTYyNDMpIi8+Cjx1c2UgZGF0YS10ZXh0PSJsIiB4bGluazpocmVmPSIjZm9udF8wXzEwOCIgdHJhbnNmb3JtPSJtYXRyaXgoMCwtMTEsLTExLC0wLDEwLjUxOTM3NSwxMDkuMTk3NDMpIi8+Cjx1c2UgZGF0YS10ZXh0PSJzIiB4bGluazpocmVmPSIjZm9udF8wXzExNSIgdHJhbnNmb3JtPSJtYXRyaXgoMCwtMTEsLTExLC0wLDEwLjUxOTM3NSwxMDYuMTM5NDM4KSIvPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCgxLDAsMCwtMSwwLDMxMi4zOTc1KSIgc3Ryb2tlLXdpZHRoPSIuOCIgc3Ryb2tlLWxpbmVjYXA9InNxdWFyZSIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2UtbGluZWpvaW49Im1pdGVyIiBmaWxsPSJub25lIiBzdHJva2U9IiM5OTk5OTkiIGQ9Ik0zNi41MTkzNzYgMzMuNDcyNVYyODkuMTEyNSIvPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCgxLDAsMCwtMSwwLDMxMi4zOTc1KSIgc3Ryb2tlLXdpZHRoPSIuOCIgc3Ryb2tlLWxpbmVjYXA9InNxdWFyZSIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2UtbGluZWpvaW49Im1pdGVyIiBmaWxsPSJub25lIiBzdHJva2U9IiM5OTk5OTkiIGQ9Ik0zNi41MTkzNzYgMzMuNDcyNUg0OTguODI5MzkiLz4KPGcgY2xpcC1wYXRoPSJ1cmwoI2NsaXBfMSkiPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCgxLDAsMCwtMSwwLDMxMi4zOTc1KSIgZD0iTTU3LjUzMzQ2OCAzMy40NzI1SDc4LjExNDI4VjI1NS40NzU2Nkg1Ny41MzM0NjhaIiBmaWxsPSIjZjJkMDZiIi8+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KDEsMCwwLC0xLDAsMzEyLjM5NzUpIiBzdHJva2Utd2lkdGg9Ii42IiBzdHJva2UtbGluZWNhcD0iYnV0dCIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2UtbGluZWpvaW49Im1pdGVyIiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmZmZmYiIGQ9Ik01Ny41MzM0NjggMzMuNDcyNUg3OC4xMTQyOFYyNTUuNDc1NjZINTcuNTMzNDY4WiIvPgo8L2c+CjxnIGNsaXAtcGF0aD0idXJsKCNjbGlwXzIpIj4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoMSwwLDAsLTEsMCwzMTIuMzk3NSkiIGQ9Ik0xMTEuNjkzNSAzMy40NzI1SDEzMi4yNzQzVjIwOC4zODQwOEgxMTEuNjkzNVoiIGZpbGw9IiNmMmQwNmIiLz4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoMSwwLDAsLTEsMCwzMTIuMzk3NSkiIHN0cm9rZS13aWR0aD0iLjYiIHN0cm9rZS1saW5lY2FwPSJidXR0IiBzdHJva2UtbWl0ZXJsaW1pdD0iMTAiIHN0cm9rZS1saW5lam9pbj0ibWl0ZXIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZmZmZiIgZD0iTTExMS42OTM1IDMzLjQ3MjVIMTMyLjI3NDNWMjA4LjM4NDA4SDExMS42OTM1WiIvPgo8L2c+CjxnIGNsaXAtcGF0aD0idXJsKCNjbGlwXzMpIj4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoMSwwLDAsLTEsMCwzMTIuMzk3NSkiIGQ9Ik0xNjUuODUzNTIgMzMuNDcyNUgxODYuNDM0MzNWMTk0LjkyOTM0SDE2NS44NTM1MloiIGZpbGw9IiNmMmQwNmIiLz4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoMSwwLDAsLTEsMCwzMTIuMzk3NSkiIHN0cm9rZS13aWR0aD0iLjYiIHN0cm9rZS1saW5lY2FwPSJidXR0IiBzdHJva2UtbWl0ZXJsaW1pdD0iMTAiIHN0cm9rZS1saW5lam9pbj0ibWl0ZXIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZmZmZiIgZD0iTTE2NS44NTM1MiAzMy40NzI1SDE4Ni40MzQzM1YxOTQuOTI5MzRIMTY1Ljg1MzUyWiIvPgo8L2c+CjxnIGNsaXAtcGF0aD0idXJsKCNjbGlwXzQpIj4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoMSwwLDAsLTEsMCwzMTIuMzk3NSkiIGQ9Ik0yMjAuMDEzNTUgMzMuNDcyNUgyNDAuNTk0MzZWMTM0LjM4MzAzSDIyMC4wMTM1NVoiIGZpbGw9IiNmMmQwNmIiLz4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoMSwwLDAsLTEsMCwzMTIuMzk3NSkiIHN0cm9rZS13aWR0aD0iLjYiIHN0cm9rZS1saW5lY2FwPSJidXR0IiBzdHJva2UtbWl0ZXJsaW1pdD0iMTAiIHN0cm9rZS1saW5lam9pbj0ibWl0ZXIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZmZmZiIgZD0iTTIyMC4wMTM1NSAzMy40NzI1SDI0MC41OTQzNlYxMzQuMzgzMDNIMjIwLjAxMzU1WiIvPgo8L2c+CjxnIGNsaXAtcGF0aD0idXJsKCNjbGlwXzUpIj4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoMSwwLDAsLTEsMCwzMTIuMzk3NSkiIGQ9Ik0yNzQuMTczNTkgMzMuNDcyNUgyOTQuNzU0NFYxNTQuNTY1MTNIMjc0LjE3MzU5WiIgZmlsbD0iI2YyZDA2YiIvPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCgxLDAsMCwtMSwwLDMxMi4zOTc1KSIgc3Ryb2tlLXdpZHRoPSIuNiIgc3Ryb2tlLWxpbmVjYXA9ImJ1dHQiIHN0cm9rZS1taXRlcmxpbWl0PSIxMCIgc3Ryb2tlLWxpbmVqb2luPSJtaXRlciIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmZmZmIiBkPSJNMjc0LjE3MzU5IDMzLjQ3MjVIMjk0Ljc1NDRWMTU0LjU2NTEzSDI3NC4xNzM1OVoiLz4KPC9nPgo8ZyBjbGlwLXBhdGg9InVybCgjY2xpcF82KSI+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KDEsMCwwLC0xLDAsMzEyLjM5NzUpIiBkPSJNMzI4LjMzMzYzIDMzLjQ3MjVIMzQ4LjkxNDQ0VjE0MS4xMTA0SDMyOC4zMzM2M1oiIGZpbGw9IiNmMmQwNmIiLz4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoMSwwLDAsLTEsMCwzMTIuMzk3NSkiIHN0cm9rZS13aWR0aD0iLjYiIHN0cm9rZS1saW5lY2FwPSJidXR0IiBzdHJva2UtbWl0ZXJsaW1pdD0iMTAiIHN0cm9rZS1saW5lam9pbj0ibWl0ZXIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZmZmZiIgZD0iTTMyOC4zMzM2MyAzMy40NzI1SDM0OC45MTQ0NFYxNDEuMTEwNEgzMjguMzMzNjNaIi8+CjwvZz4KPGcgY2xpcC1wYXRoPSJ1cmwoI2NsaXBfNykiPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCgxLDAsMCwtMSwwLDMxMi4zOTc1KSIgZD0iTTM4Mi40OTM2MyAzMy40NzI1SDQwMy4wNzQ0NFYxMzQuMzgzMDNIMzgyLjQ5MzYzWiIgZmlsbD0iI2YyZDA2YiIvPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCgxLDAsMCwtMSwwLDMxMi4zOTc1KSIgc3Ryb2tlLXdpZHRoPSIuNiIgc3Ryb2tlLWxpbmVjYXA9ImJ1dHQiIHN0cm9rZS1taXRlcmxpbWl0PSIxMCIgc3Ryb2tlLWxpbmVqb2luPSJtaXRlciIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmZmZmIiBkPSJNMzgyLjQ5MzYzIDMzLjQ3MjVINDAzLjA3NDQ0VjEzNC4zODMwM0gzODIuNDkzNjNaIi8+CjwvZz4KPGcgY2xpcC1wYXRoPSJ1cmwoI2NsaXBfOCkiPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCgxLDAsMCwtMSwwLDMxMi4zOTc1KSIgZD0iTTQzNi42NTM2NyAzMy40NzI1SDQ1Ny4yMzQ0OFYxMjcuNjU1NjU4SDQzNi42NTM2N1oiIGZpbGw9IiNmMmQwNmIiLz4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoMSwwLDAsLTEsMCwzMTIuMzk3NSkiIHN0cm9rZS13aWR0aD0iLjYiIHN0cm9rZS1saW5lY2FwPSJidXR0IiBzdHJva2UtbWl0ZXJsaW1pdD0iMTAiIHN0cm9rZS1saW5lam9pbj0ibWl0ZXIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZmZmZiIgZD0iTTQzNi42NTM2NyAzMy40NzI1SDQ1Ny4yMzQ0OFYxMjcuNjU1NjU4SDQzNi42NTM2N1oiLz4KPC9nPgo8ZyBjbGlwLXBhdGg9InVybCgjY2xpcF85KSI+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KDEsMCwwLC0xLDAsMzEyLjM5NzUpIiBkPSJNNzguMTE0MjggMzMuNDcyNUg5OC42OTUwOFYyMjEuODM4ODJINzguMTE0MjhaIiBmaWxsPSIjM2U0Yzk5Ii8+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KDEsMCwwLC0xLDAsMzEyLjM5NzUpIiBzdHJva2Utd2lkdGg9Ii42IiBzdHJva2UtbGluZWNhcD0iYnV0dCIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2UtbGluZWpvaW49Im1pdGVyIiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmZmZmYiIGQ9Ik03OC4xMTQyOCAzMy40NzI1SDk4LjY5NTA4VjIyMS44Mzg4Mkg3OC4xMTQyOFoiLz4KPC9nPgo8ZyBjbGlwLXBhdGg9InVybCgjY2xpcF8xMCkiPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCgxLDAsMCwtMSwwLDMxMi4zOTc1KSIgZD0iTTEzMi4yNzQzIDMzLjQ3MjVIMTUyLjg1NTEyVjE3NC43NDcyNEgxMzIuMjc0M1oiIGZpbGw9IiMzZTRjOTkiLz4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoMSwwLDAsLTEsMCwzMTIuMzk3NSkiIHN0cm9rZS13aWR0aD0iLjYiIHN0cm9rZS1saW5lY2FwPSJidXR0IiBzdHJva2UtbWl0ZXJsaW1pdD0iMTAiIHN0cm9rZS1saW5lam9pbj0ibWl0ZXIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZmZmZiIgZD0iTTEzMi4yNzQzIDMzLjQ3MjVIMTUyLjg1NTEyVjE3NC43NDcyNEgxMzIuMjc0M1oiLz4KPC9nPgo8ZyBjbGlwLXBhdGg9InVybCgjY2xpcF8xMSkiPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCgxLDAsMCwtMSwwLDMxMi4zOTc1KSIgZD0iTTE4Ni40MzQzMyAzMy40NzI1SDIwNy4wMTUxNFYxMzQuMzgzMDNIMTg2LjQzNDMzWiIgZmlsbD0iIzNlNGM5OSIvPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCgxLDAsMCwtMSwwLDMxMi4zOTc1KSIgc3Ryb2tlLXdpZHRoPSIuNiIgc3Ryb2tlLWxpbmVjYXA9ImJ1dHQiIHN0cm9rZS1taXRlcmxpbWl0PSIxMCIgc3Ryb2tlLWxpbmVqb2luPSJtaXRlciIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmZmZmIiBkPSJNMTg2LjQzNDMzIDMzLjQ3MjVIMjA3LjAxNTE0VjEzNC4zODMwM0gxODYuNDM0MzNaIi8+CjwvZz4KPGcgY2xpcC1wYXRoPSJ1cmwoI2NsaXBfMTIpIj4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoMSwwLDAsLTEsMCwzMTIuMzk3NSkiIGQ9Ik0yNDAuNTk0MzYgMzMuNDcyNUgyNjEuMTc1MThWMTAwLjc0NjE4OUgyNDAuNTk0MzZaIiBmaWxsPSIjM2U0Yzk5Ii8+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KDEsMCwwLC0xLDAsMzEyLjM5NzUpIiBzdHJva2Utd2lkdGg9Ii42IiBzdHJva2UtbGluZWNhcD0iYnV0dCIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2UtbGluZWpvaW49Im1pdGVyIiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmZmZmYiIGQ9Ik0yNDAuNTk0MzYgMzMuNDcyNUgyNjEuMTc1MThWMTAwLjc0NjE4OUgyNDAuNTk0MzZaIi8+CjwvZz4KPGcgY2xpcC1wYXRoPSJ1cmwoI2NsaXBfMTMpIj4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoMSwwLDAsLTEsMCwzMTIuMzk3NSkiIGQ9Ik0yOTQuNzU0NCAzMy40NzI1SDMxNS4zMzUyVjg3LjI5MTQ1SDI5NC43NTQ0WiIgZmlsbD0iIzNlNGM5OSIvPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCgxLDAsMCwtMSwwLDMxMi4zOTc1KSIgc3Ryb2tlLXdpZHRoPSIuNiIgc3Ryb2tlLWxpbmVjYXA9ImJ1dHQiIHN0cm9rZS1taXRlcmxpbWl0PSIxMCIgc3Ryb2tlLWxpbmVqb2luPSJtaXRlciIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmZmZmIiBkPSJNMjk0Ljc1NDQgMzMuNDcyNUgzMTUuMzM1MlY4Ny4yOTE0NUgyOTQuNzU0NFoiLz4KPC9nPgo8ZyBjbGlwLXBhdGg9InVybCgjY2xpcF8xNCkiPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCgxLDAsMCwtMSwwLDMxMi4zOTc1KSIgZD0iTTM0OC45MTQ0NCAzMy40NzI1SDM2OS40OTUyNVY4MC41NjQwOEgzNDguOTE0NDRaIiBmaWxsPSIjM2U0Yzk5Ii8+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KDEsMCwwLC0xLDAsMzEyLjM5NzUpIiBzdHJva2Utd2lkdGg9Ii42IiBzdHJva2UtbGluZWNhcD0iYnV0dCIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2UtbGluZWpvaW49Im1pdGVyIiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmZmZmYiIGQ9Ik0zNDguOTE0NDQgMzMuNDcyNUgzNjkuNDk1MjVWODAuNTY0MDhIMzQ4LjkxNDQ0WiIvPgo8L2c+CjxnIGNsaXAtcGF0aD0idXJsKCNjbGlwXzE1KSI+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KDEsMCwwLC0xLDAsMzEyLjM5NzUpIiBkPSJNNDAzLjA3NDQ0IDMzLjQ3MjVINDIzLjY1NTI1VjczLjgzNjcxSDQwMy4wNzQ0NFoiIGZpbGw9IiMzZTRjOTkiLz4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoMSwwLDAsLTEsMCwzMTIuMzk3NSkiIHN0cm9rZS13aWR0aD0iLjYiIHN0cm9rZS1saW5lY2FwPSJidXR0IiBzdHJva2UtbWl0ZXJsaW1pdD0iMTAiIHN0cm9rZS1saW5lam9pbj0ibWl0ZXIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZmZmZiIgZD0iTTQwMy4wNzQ0NCAzMy40NzI1SDQyMy42NTUyNVY3My44MzY3MUg0MDMuMDc0NDRaIi8+CjwvZz4KPGcgY2xpcC1wYXRoPSJ1cmwoI2NsaXBfMTYpIj4KPHBhdGggdHJhbnNmb3JtPSJtYXRyaXgoMSwwLDAsLTEsMCwzMTIuMzk3NSkiIGQ9Ik00NTcuMjM0NDggMzMuNDcyNUg0NzcuODE1MjlWNDYuOTI3MjRINDU3LjIzNDQ4WiIgZmlsbD0iIzNlNGM5OSIvPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCgxLDAsMCwtMSwwLDMxMi4zOTc1KSIgc3Ryb2tlLXdpZHRoPSIuNiIgc3Ryb2tlLWxpbmVjYXA9ImJ1dHQiIHN0cm9rZS1taXRlcmxpbWl0PSIxMCIgc3Ryb2tlLWxpbmVqb2luPSJtaXRlciIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmZmZmIiBkPSJNNDU3LjIzNDQ4IDMzLjQ3MjVINDc3LjgxNTI5VjQ2LjkyNzI0SDQ1Ny4yMzQ0OFoiLz4KPC9nPgo8dXNlIGRhdGEtdGV4dD0iMyIgeGxpbms6aHJlZj0iI2ZvbnRfMF81MSIgdHJhbnNmb3JtPSJtYXRyaXgoOSwwLDAsLTksNjIuMDg5NDk4LDUzLjA0Njg0NikiIGZpbGw9IiM0MDQwNDAiLz4KPHVzZSBkYXRhLXRleHQ9IjMiIHhsaW5rOmhyZWY9IiNmb250XzBfNTEiIHRyYW5zZm9ybT0ibWF0cml4KDksMCwwLC05LDY3LjgxMzUsNTMuMDQ2ODQ2KSIgZmlsbD0iIzQwNDA0MCIvPgo8dXNlIGRhdGEtdGV4dD0iMiIgeGxpbms6aHJlZj0iI2ZvbnRfMF81MCIgdHJhbnNmb3JtPSJtYXRyaXgoOSwwLDAsLTksMTE2LjI0OTUzLDEwMC4xMzg0MSkiIGZpbGw9IiM0MDQwNDAiLz4KPHVzZSBkYXRhLXRleHQ9IjYiIHhsaW5rOmhyZWY9IiNmb250XzBfNTQiIHRyYW5zZm9ybT0ibWF0cml4KDksMCwwLC05LDEyMS45NzM1MjksMTAwLjEzODQxKSIgZmlsbD0iIzQwNDA0MCIvPgo8dXNlIGRhdGEtdGV4dD0iMiIgeGxpbms6aHJlZj0iI2ZvbnRfMF81MCIgdHJhbnNmb3JtPSJtYXRyaXgoOSwwLDAsLTksMTcwLjQwOTU1LDExMy41OTMxNTgpIiBmaWxsPSIjNDA0MDQwIi8+Cjx1c2UgZGF0YS10ZXh0PSI0IiB4bGluazpocmVmPSIjZm9udF8wXzUyIiB0cmFuc2Zvcm09Im1hdHJpeCg5LDAsMCwtOSwxNzYuMTMzNTUsMTEzLjU5MzE1OCkiIGZpbGw9IiM0MDQwNDAiLz4KPHVzZSBkYXRhLXRleHQ9IjEiIHhsaW5rOmhyZWY9IiNmb250XzBfNDkiIHRyYW5zZm9ybT0ibWF0cml4KDksMCwwLC05LDIyNC41Njk1OCwxNzQuMTM5NDcpIiBmaWxsPSIjNDA0MDQwIi8+Cjx1c2UgZGF0YS10ZXh0PSI1IiB4bGluazpocmVmPSIjZm9udF8wXzUzIiB0cmFuc2Zvcm09Im1hdHJpeCg5LDAsMCwtOSwyMzAuMjkzNTgsMTc0LjEzOTQ3KSIgZmlsbD0iIzQwNDA0MCIvPgo8dXNlIGRhdGEtdGV4dD0iMSIgeGxpbms6aHJlZj0iI2ZvbnRfMF80OSIgdHJhbnNmb3JtPSJtYXRyaXgoOSwwLDAsLTksMjc4LjcyOTYsMTUzLjk1NzM3KSIgZmlsbD0iIzQwNDA0MCIvPgo8dXNlIGRhdGEtdGV4dD0iOCIgeGxpbms6aHJlZj0iI2ZvbnRfMF81NiIgdHJhbnNmb3JtPSJtYXRyaXgoOSwwLDAsLTksMjg0LjQ1MzYsMTUzLjk1NzM3KSIgZmlsbD0iIzQwNDA0MCIvPgo8dXNlIGRhdGEtdGV4dD0iMSIgeGxpbms6aHJlZj0iI2ZvbnRfMF80OSIgdHJhbnNmb3JtPSJtYXRyaXgoOSwwLDAsLTksMzMyLjg4OTY2LDE2Ny40MTIxKSIgZmlsbD0iIzQwNDA0MCIvPgo8dXNlIGRhdGEtdGV4dD0iNiIgeGxpbms6aHJlZj0iI2ZvbnRfMF81NCIgdHJhbnNmb3JtPSJtYXRyaXgoOSwwLDAsLTksMzM4LjYxMzY2LDE2Ny40MTIxKSIgZmlsbD0iIzQwNDA0MCIvPgo8dXNlIGRhdGEtdGV4dD0iMSIgeGxpbms6aHJlZj0iI2ZvbnRfMF80OSIgdHJhbnNmb3JtPSJtYXRyaXgoOSwwLDAsLTksMzg3LjA0OTY2LDE3NC4xMzk0NykiIGZpbGw9IiM0MDQwNDAiLz4KPHVzZSBkYXRhLXRleHQ9IjUiIHhsaW5rOmhyZWY9IiNmb250XzBfNTMiIHRyYW5zZm9ybT0ibWF0cml4KDksMCwwLC05LDM5Mi43NzM2NiwxNzQuMTM5NDcpIiBmaWxsPSIjNDA0MDQwIi8+Cjx1c2UgZGF0YS10ZXh0PSIxIiB4bGluazpocmVmPSIjZm9udF8wXzQ5IiB0cmFuc2Zvcm09Im1hdHJpeCg5LDAsMCwtOSw0NDEuMjA5NywxODAuODY2ODQpIiBmaWxsPSIjNDA0MDQwIi8+Cjx1c2UgZGF0YS10ZXh0PSI0IiB4bGluazpocmVmPSIjZm9udF8wXzUyIiB0cmFuc2Zvcm09Im1hdHJpeCg5LDAsMCwtOSw0NDYuOTMzNywxODAuODY2ODQpIiBmaWxsPSIjNDA0MDQwIi8+Cjx1c2UgZGF0YS10ZXh0PSIyIiB4bGluazpocmVmPSIjZm9udF8wXzUwIiB0cmFuc2Zvcm09Im1hdHJpeCg5LDAsMCwtOSw4Mi42NzAzLDg2LjY4MzY3KSIgZmlsbD0iIzQwNDA0MCIvPgo8dXNlIGRhdGEtdGV4dD0iOCIgeGxpbms6aHJlZj0iI2ZvbnRfMF81NiIgdHJhbnNmb3JtPSJtYXRyaXgoOSwwLDAsLTksODguMzk0Myw4Ni42ODM2NykiIGZpbGw9IiM0MDQwNDAiLz4KPHVzZSBkYXRhLXRleHQ9IjIiIHhsaW5rOmhyZWY9IiNmb250XzBfNTAiIHRyYW5zZm9ybT0ibWF0cml4KDksMCwwLC05LDEzNi44MzAzNCwxMzMuNzc1MjYpIiBmaWxsPSIjNDA0MDQwIi8+Cjx1c2UgZGF0YS10ZXh0PSIxIiB4bGluazpocmVmPSIjZm9udF8wXzQ5IiB0cmFuc2Zvcm09Im1hdHJpeCg5LDAsMCwtOSwxNDIuNTU0MzQsMTMzLjc3NTI2KSIgZmlsbD0iIzQwNDA0MCIvPgo8dXNlIGRhdGEtdGV4dD0iMSIgeGxpbms6aHJlZj0iI2ZvbnRfMF80OSIgdHJhbnNmb3JtPSJtYXRyaXgoOSwwLDAsLTksMTkwLjk5MDM2LDE3NC4xMzk0NykiIGZpbGw9IiM0MDQwNDAiLz4KPHVzZSBkYXRhLXRleHQ9IjUiIHhsaW5rOmhyZWY9IiNmb250XzBfNTMiIHRyYW5zZm9ybT0ibWF0cml4KDksMCwwLC05LDE5Ni43MTQzNiwxNzQuMTM5NDcpIiBmaWxsPSIjNDA0MDQwIi8+Cjx1c2UgZGF0YS10ZXh0PSIxIiB4bGluazpocmVmPSIjZm9udF8wXzQ5IiB0cmFuc2Zvcm09Im1hdHJpeCg5LDAsMCwtOSwyNDUuMTUwMzksMjA3Ljc3NjMpIiBmaWxsPSIjNDA0MDQwIi8+Cjx1c2UgZGF0YS10ZXh0PSIwIiB4bGluazpocmVmPSIjZm9udF8wXzQ4IiB0cmFuc2Zvcm09Im1hdHJpeCg5LDAsMCwtOSwyNTAuODc0MzksMjA3Ljc3NjMpIiBmaWxsPSIjNDA0MDQwIi8+Cjx1c2UgZGF0YS10ZXh0PSI4IiB4bGluazpocmVmPSIjZm9udF8wXzU2IiB0cmFuc2Zvcm09Im1hdHJpeCg5LDAsMCwtOSwzMDIuMTc3NiwyMjEuMjMxMDUpIiBmaWxsPSIjNDA0MDQwIi8+Cjx1c2UgZGF0YS10ZXh0PSI3IiB4bGluazpocmVmPSIjZm9udF8wXzU1IiB0cmFuc2Zvcm09Im1hdHJpeCg5LDAsMCwtOSwzNTYuMzM3NjYsMjI3Ljk1ODQpIiBmaWxsPSIjNDA0MDQwIi8+Cjx1c2UgZGF0YS10ZXh0PSI2IiB4bGluazpocmVmPSIjZm9udF8wXzU0IiB0cmFuc2Zvcm09Im1hdHJpeCg5LDAsMCwtOSw0MTAuNDk3NjYsMjM0LjY4NTc5KSIgZmlsbD0iIzQwNDA0MCIvPgo8dXNlIGRhdGEtdGV4dD0iMiIgeGxpbms6aHJlZj0iI2ZvbnRfMF81MCIgdHJhbnNmb3JtPSJtYXRyaXgoOSwwLDAsLTksNDY0LjY1NzY5LDI2MS41OTUyNikiIGZpbGw9IiM0MDQwNDAiLz4KPHVzZSBkYXRhLXRleHQ9IksiIHhsaW5rOmhyZWY9IiNmb250XzBfNzUiIHRyYW5zZm9ybT0ibWF0cml4KDEyLDAsMCwtMTIsMTUwLjI1MjUsMTEuMjg1MDA0KSIvPgo8dXNlIGRhdGEtdGV4dD0iZSIgeGxpbms6aHJlZj0iI2ZvbnRfMF8xMDEiIHRyYW5zZm9ybT0ibWF0cml4KDEyLDAsMCwtMTIsMTU3LjUzMDc1LDExLjI4NTAwNCkiLz4KPHVzZSBkYXRhLXRleHQ9InIiIHhsaW5rOmhyZWY9IiNmb250XzBfMTE0IiB0cmFuc2Zvcm09Im1hdHJpeCgxMiwwLDAsLTEyLDE2NC45MTA3NSwxMS4yODUwMDQpIi8+Cjx1c2UgZGF0YS10ZXh0PSJuIiB4bGluazpocmVmPSIjZm9udF8wXzExMCIgdHJhbnNmb3JtPSJtYXRyaXgoMTIsMCwwLC0xMiwxNjkuNjM5NjQsMTEuMjg1MDA0KSIvPgo8dXNlIGRhdGEtdGV4dD0iZSIgeGxpbms6aHJlZj0iI2ZvbnRfMF8xMDEiIHRyYW5zZm9ybT0ibWF0cml4KDEyLDAsMCwtMTIsMTc3LjI0NzY0LDExLjI4NTAwNCkiLz4KPHVzZSBkYXRhLXRleHQ9ImwiIHhsaW5rOmhyZWY9IiNmb250XzBfMTA4IiB0cmFuc2Zvcm09Im1hdHJpeCgxMiwwLDAsLTEyLDE4NC42Mjc2MywxMS4yODUwMDQpIi8+Cjx1c2UgZGF0YS10ZXh0PSJzIiB4bGluazpocmVmPSIjZm9udF8wXzExNSIgdHJhbnNmb3JtPSJtYXRyaXgoMTIsMCwwLC0xMiwxODcuOTYzNjMsMTEuMjg1MDA0KSIvPgo8dXNlIGRhdGEtdGV4dD0iICIgeGxpbms6aHJlZj0iI2ZvbnRfMF8zMiIgdHJhbnNmb3JtPSJtYXRyaXgoMTIsMCwwLC0xMiwxOTQuMjE1NjQsMTEuMjg1MDA0KSIvPgo8dXNlIGRhdGEtdGV4dD0icyIgeGxpbms6aHJlZj0iI2ZvbnRfMF8xMTUiIHRyYW5zZm9ybT0ibWF0cml4KDEyLDAsMCwtMTIsMTk4LjAzMTYzLDExLjI4NTAwNCkiLz4KPHVzZSBkYXRhLXRleHQ9InQiIHhsaW5rOmhyZWY9IiNmb250XzBfMTE2IiB0cmFuc2Zvcm09Im1hdHJpeCgxMiwwLDAsLTEyLDIwNC4yODM2MywxMS4yODUwMDQpIi8+Cjx1c2UgZGF0YS10ZXh0PSJpIiB4bGluazpocmVmPSIjZm9udF8wXzEwNSIgdHJhbnNmb3JtPSJtYXRyaXgoMTIsMCwwLC0xMiwyMDguOTg3NjQsMTEuMjg1MDA0KSIvPgo8dXNlIGRhdGEtdGV4dD0ibCIgeGxpbms6aHJlZj0iI2ZvbnRfMF8xMDgiIHRyYW5zZm9ybT0ibWF0cml4KDEyLDAsMCwtMTIsMjEyLjMyMzY0LDExLjI4NTAwNCkiLz4KPHVzZSBkYXRhLXRleHQ9ImwiIHhsaW5rOmhyZWY9IiNmb250XzBfMTA4IiB0cmFuc2Zvcm09Im1hdHJpeCgxMiwwLDAsLTEyLDIxNS42NTk2NCwxMS4yODUwMDQpIi8+Cjx1c2UgZGF0YS10ZXh0PSIgIiB4bGluazpocmVmPSIjZm9udF8wXzMyIiB0cmFuc2Zvcm09Im1hdHJpeCgxMiwwLDAsLTEyLDIxOC45OTU2NCwxMS4yODUwMDQpIi8+Cjx1c2UgZGF0YS10ZXh0PSJpIiB4bGluazpocmVmPSIjZm9udF8wXzEwNSIgdHJhbnNmb3JtPSJtYXRyaXgoMTIsMCwwLC0xMiwyMjIuODExNjMsMTEuMjg1MDA0KSIvPgo8dXNlIGRhdGEtdGV4dD0ibSIgeGxpbms6aHJlZj0iI2ZvbnRfMF8xMDkiIHRyYW5zZm9ybT0ibWF0cml4KDEyLDAsMCwtMTIsMjI2LjE0NzYzLDExLjI4NTAwNCkiLz4KPHVzZSBkYXRhLXRleHQ9InAiIHhsaW5rOmhyZWY9IiNmb250XzBfMTEyIiB0cmFuc2Zvcm09Im1hdHJpeCgxMiwwLDAsLTEyLDIzNy44MzU2MywxMS4yODUwMDQpIi8+Cjx1c2UgZGF0YS10ZXh0PSJyIiB4bGluazpocmVmPSIjZm9udF8wXzExNCIgdHJhbnNmb3JtPSJtYXRyaXgoMTIsMCwwLC0xMiwyNDUuNDU1NjMsMTEuMjg1MDA0KSIvPgo8dXNlIGRhdGEtdGV4dD0ibyIgeGxpbms6aHJlZj0iI2ZvbnRfMF8xMTEiIHRyYW5zZm9ybT0ibWF0cml4KDEyLDAsMCwtMTIsMjUwLjEzNzY0LDExLjI4NTAwNCkiLz4KPHVzZSBkYXRhLXRleHQ9InYiIHhsaW5rOmhyZWY9IiNmb250XzBfMTE4IiB0cmFuc2Zvcm09Im1hdHJpeCgxMiwwLDAsLTEyLDI1Ny40ODE2NCwxMS4yODUwMDQpIi8+Cjx1c2UgZGF0YS10ZXh0PSJpIiB4bGluazpocmVmPSIjZm9udF8wXzEwNSIgdHJhbnNmb3JtPSJtYXRyaXgoMTIsMCwwLC0xMiwyNjQuNTg1NjQsMTEuMjg1MDA0KSIvPgo8dXNlIGRhdGEtdGV4dD0ibiIgeGxpbms6aHJlZj0iI2ZvbnRfMF8xMTAiIHRyYW5zZm9ybT0ibWF0cml4KDEyLDAsMCwtMTIsMjY3LjkyMTY0LDExLjI4NTAwNCkiLz4KPHVzZSBkYXRhLXRleHQ9ImciIHhsaW5rOmhyZWY9IiNmb250XzBfMTAzIiB0cmFuc2Zvcm09Im1hdHJpeCgxMiwwLDAsLTEyLDI3NS41Mjk2NCwxMS4yODUwMDQpIi8+Cjx1c2UgZGF0YS10ZXh0PSIgIiB4bGluazpocmVmPSIjZm9udF8wXzMyIiB0cmFuc2Zvcm09Im1hdHJpeCgxMiwwLDAsLTEyLDI4My4xNDk2NCwxMS4yODUwMDQpIi8+Cjx1c2UgZGF0YS10ZXh0PSJpIiB4bGluazpocmVmPSIjZm9udF8wXzEwNSIgdHJhbnNmb3JtPSJtYXRyaXgoMTIsMCwwLC0xMiwyODYuOTY1NjUsMTEuMjg1MDA0KSIvPgo8dXNlIGRhdGEtdGV4dD0ibiIgeGxpbms6aHJlZj0iI2ZvbnRfMF8xMTAiIHRyYW5zZm9ybT0ibWF0cml4KDEyLDAsMCwtMTIsMjkwLjMwMTY1LDExLjI4NTAwNCkiLz4KPHVzZSBkYXRhLXRleHQ9IiAiIHhsaW5rOmhyZWY9IiNmb250XzBfMzIiIHRyYW5zZm9ybT0ibWF0cml4KDEyLDAsMCwtMTIsMjk3LjkwOTYsMTEuMjg1MDA0KSIvPgo8dXNlIGRhdGEtdGV4dD0iZSIgeGxpbms6aHJlZj0iI2ZvbnRfMF8xMDEiIHRyYW5zZm9ybT0ibWF0cml4KDEyLDAsMCwtMTIsMzAxLjcyNTYzLDExLjI4NTAwNCkiLz4KPHVzZSBkYXRhLXRleHQ9ImEiIHhsaW5rOmhyZWY9IiNmb250XzBfOTciIHRyYW5zZm9ybT0ibWF0cml4KDEyLDAsMCwtMTIsMzA5LjEwNTYzLDExLjI4NTAwNCkiLz4KPHVzZSBkYXRhLXRleHQ9ImMiIHhsaW5rOmhyZWY9IiNmb250XzBfOTkiIHRyYW5zZm9ybT0ibWF0cml4KDEyLDAsMCwtMTIsMzE2LjQ2MTYsMTEuMjg1MDA0KSIvPgo8dXNlIGRhdGEtdGV4dD0iaCIgeGxpbms6aHJlZj0iI2ZvbnRfMF8xMDQiIHRyYW5zZm9ybT0ibWF0cml4KDEyLDAsMCwtMTIsMzIzLjA2MTY2LDExLjI4NTAwNCkiLz4KPHVzZSBkYXRhLXRleHQ9IiAiIHhsaW5rOmhyZWY9IiNmb250XzBfMzIiIHRyYW5zZm9ybT0ibWF0cml4KDEyLDAsMCwtMTIsMzMwLjY2OTYzLDExLjI4NTAwNCkiLz4KPHVzZSBkYXRhLXRleHQ9ImkiIHhsaW5rOmhyZWY9IiNmb250XzBfMTA1IiB0cmFuc2Zvcm09Im1hdHJpeCgxMiwwLDAsLTEyLDMzNC40ODU2NCwxMS4yODUwMDQpIi8+Cjx1c2UgZGF0YS10ZXh0PSJ0IiB4bGluazpocmVmPSIjZm9udF8wXzExNiIgdHJhbnNmb3JtPSJtYXRyaXgoMTIsMCwwLC0xMiwzMzcuODIxNjQsMTEuMjg1MDA0KSIvPgo8dXNlIGRhdGEtdGV4dD0iZSIgeGxpbms6aHJlZj0iI2ZvbnRfMF8xMDEiIHRyYW5zZm9ybT0ibWF0cml4KDEyLDAsMCwtMTIsMzQyLjUyNTY1LDExLjI4NTAwNCkiLz4KPHVzZSBkYXRhLXRleHQ9InIiIHhsaW5rOmhyZWY9IiNmb250XzBfMTE0IiB0cmFuc2Zvcm09Im1hdHJpeCgxMiwwLDAsLTEyLDM0OS45MDU2NSwxMS4yODUwMDQpIi8+Cjx1c2UgZGF0YS10ZXh0PSJhIiB4bGluazpocmVmPSIjZm9udF8wXzk3IiB0cmFuc2Zvcm09Im1hdHJpeCgxMiwwLDAsLTEyLDM1NC44Mzc2NiwxMS4yODUwMDQpIi8+Cjx1c2UgZGF0YS10ZXh0PSJ0IiB4bGluazpocmVmPSIjZm9udF8wXzExNiIgdHJhbnNmb3JtPSJtYXRyaXgoMTIsMCwwLC0xMiwzNjIuMTkzNjQsMTEuMjg1MDA0KSIvPgo8dXNlIGRhdGEtdGV4dD0iaSIgeGxpbms6aHJlZj0iI2ZvbnRfMF8xMDUiIHRyYW5zZm9ybT0ibWF0cml4KDEyLDAsMCwtMTIsMzY2Ljg5NzY1LDExLjI4NTAwNCkiLz4KPHVzZSBkYXRhLXRleHQ9Im8iIHhsaW5rOmhyZWY9IiNmb250XzBfMTExIiB0cmFuc2Zvcm09Im1hdHJpeCgxMiwwLDAsLTEyLDM3MC4yMzM2NSwxMS4yODUwMDQpIi8+Cjx1c2UgZGF0YS10ZXh0PSJuIiB4bGluazpocmVmPSIjZm9udF8wXzExMCIgdHJhbnNmb3JtPSJtYXRyaXgoMTIsMCwwLC0xMiwzNzcuNTc3NjUsMTEuMjg1MDA0KSIvPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCgxLDAsMCwtMSwwLDMxMi4zOTc1KSIgZD0iTTM2My4wODU2NCAyNzIuOTY4NzZIMzgyLjA4NTY0VjI3OS42MTg3NUgzNjMuMDg1NjRaIiBmaWxsPSIjZjJkMDZiIi8+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KDEsMCwwLC0xLDAsMzEyLjM5NzUpIiBzdHJva2Utd2lkdGg9Ii42IiBzdHJva2UtbGluZWNhcD0iYnV0dCIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2UtbGluZWpvaW49Im1pdGVyIiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmZmZmYiIGQ9Ik0zNjMuMDg1NjQgMjcyLjk2ODc2SDM4Mi4wODU2NFYyNzkuNjE4NzVIMzYzLjA4NTY0WiIvPgo8dXNlIGRhdGEtdGV4dD0iQSIgeGxpbms6aHJlZj0iI2ZvbnRfMF82NSIgdHJhbnNmb3JtPSJtYXRyaXgoOS41LDAsMCwtOS41LDM4OS42ODU2NSwzOS40Mjg3NCkiLz4KPHVzZSBkYXRhLXRleHQ9Im4iIHhsaW5rOmhyZWY9IiNmb250XzBfMTEwIiB0cmFuc2Zvcm09Im1hdHJpeCg5LjUsMCwwLC05LjUsMzk2LjE4MzYzLDM5LjQyODc0KSIvPgo8dXNlIGRhdGEtdGV4dD0ieSIgeGxpbms6aHJlZj0iI2ZvbnRfMF8xMjEiIHRyYW5zZm9ybT0ibWF0cml4KDkuNSwwLDAsLTkuNSw0MDIuMjA2NjQsMzkuNDI4NzQpIi8+Cjx1c2UgZGF0YS10ZXh0PSIgIiB4bGluazpocmVmPSIjZm9udF8wXzMyIiB0cmFuc2Zvcm09Im1hdHJpeCg5LjUsMCwwLC05LjUsNDA3LjgzMDY0LDM5LjQyODc0KSIvPgo8dXNlIGRhdGEtdGV4dD0icyIgeGxpbms6aHJlZj0iI2ZvbnRfMF8xMTUiIHRyYW5zZm9ybT0ibWF0cml4KDkuNSwwLDAsLTkuNSw0MTAuODUxNjMsMzkuNDI4NzQpIi8+Cjx1c2UgZGF0YS10ZXh0PSJjIiB4bGluazpocmVmPSIjZm9udF8wXzk5IiB0cmFuc2Zvcm09Im1hdHJpeCg5LjUsMCwwLC05LjUsNDE1LjgwMTE2LDM5LjQyODc0KSIvPgo8dXNlIGRhdGEtdGV4dD0ibyIgeGxpbms6aHJlZj0iI2ZvbnRfMF8xMTEiIHRyYW5zZm9ybT0ibWF0cml4KDkuNSwwLDAsLTkuNSw0MjEuMDI2MTYsMzkuNDI4NzQpIi8+Cjx1c2UgZGF0YS10ZXh0PSJyIiB4bGluazpocmVmPSIjZm9udF8wXzExNCIgdHJhbnNmb3JtPSJtYXRyaXgoOS41LDAsMCwtOS41LDQyNi44NDAxNiwzOS40Mjg3NCkiLz4KPHVzZSBkYXRhLXRleHQ9ImUiIHhsaW5rOmhyZWY9IiNmb250XzBfMTAxIiB0cmFuc2Zvcm09Im1hdHJpeCg5LjUsMCwwLC05LjUsNDMwLjU0MTUsMzkuNDI4NzQpIi8+Cjx1c2UgZGF0YS10ZXh0PSIgIiB4bGluazpocmVmPSIjZm9udF8wXzMyIiB0cmFuc2Zvcm09Im1hdHJpeCg5LjUsMCwwLC05LjUsNDM2LjM4NCwzOS40Mjg3NCkiLz4KPHVzZSBkYXRhLXRleHQ9InIiIHhsaW5rOmhyZWY9IiNmb250XzBfMTE0IiB0cmFuc2Zvcm09Im1hdHJpeCg5LjUsMCwwLC05LjUsNDM5LjQwNTA0LDM5LjQyODc0KSIvPgo8dXNlIGRhdGEtdGV4dD0iZSIgeGxpbms6aHJlZj0iI2ZvbnRfMF8xMDEiIHRyYW5zZm9ybT0ibWF0cml4KDkuNSwwLDAsLTkuNSw0NDMuMTA2MzksMzkuNDI4NzQpIi8+Cjx1c2UgZGF0YS10ZXh0PSJkIiB4bGluazpocmVmPSIjZm9udF8wXzEwMCIgdHJhbnNmb3JtPSJtYXRyaXgoOS41LDAsMCwtOS41LDQ0OC45NDg4OSwzOS40Mjg3NCkiLz4KPHVzZSBkYXRhLXRleHQ9InUiIHhsaW5rOmhyZWY9IiNmb250XzBfMTE3IiB0cmFuc2Zvcm09Im1hdHJpeCg5LjUsMCwwLC05LjUsNDU0Ljk4MTM5LDM5LjQyODc0KSIvPgo8dXNlIGRhdGEtdGV4dD0iYyIgeGxpbms6aHJlZj0iI2ZvbnRfMF85OSIgdHJhbnNmb3JtPSJtYXRyaXgoOS41LDAsMCwtOS41LDQ2MS4wMDQ0LDM5LjQyODc0KSIvPgo8dXNlIGRhdGEtdGV4dD0idCIgeGxpbms6aHJlZj0iI2ZvbnRfMF8xMTYiIHRyYW5zZm9ybT0ibWF0cml4KDkuNSwwLDAsLTkuNSw0NjYuMjI5MzgsMzkuNDI4NzQpIi8+Cjx1c2UgZGF0YS10ZXh0PSJpIiB4bGluazpocmVmPSIjZm9udF8wXzEwNSIgdHJhbnNmb3JtPSJtYXRyaXgoOS41LDAsMCwtOS41LDQ2OS45NTMzOCwzOS40Mjg3NCkiLz4KPHVzZSBkYXRhLXRleHQ9Im8iIHhsaW5rOmhyZWY9IiNmb250XzBfMTExIiB0cmFuc2Zvcm09Im1hdHJpeCg5LjUsMCwwLC05LjUsNDcyLjU5NDQsMzkuNDI4NzQpIi8+Cjx1c2UgZGF0YS10ZXh0PSJuIiB4bGluazpocmVmPSIjZm9udF8wXzExMCIgdHJhbnNmb3JtPSJtYXRyaXgoOS41LDAsMCwtOS41LDQ3OC40MDg0LDM5LjQyODc0KSIvPgo8cGF0aCB0cmFuc2Zvcm09Im1hdHJpeCgxLDAsMCwtMSwwLDMxMi4zOTc1KSIgZD0iTTM2My4wODU2NCAyNTguNTQ2ODlIMzgyLjA4NTY0VjI2NS4xOTY4OEgzNjMuMDg1NjRaIiBmaWxsPSIjM2U0Yzk5Ii8+CjxwYXRoIHRyYW5zZm9ybT0ibWF0cml4KDEsMCwwLC0xLDAsMzEyLjM5NzUpIiBzdHJva2Utd2lkdGg9Ii42IiBzdHJva2UtbGluZWNhcD0iYnV0dCIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2UtbGluZWpvaW49Im1pdGVyIiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmZmZmYiIGQ9Ik0zNjMuMDg1NjQgMjU4LjU0Njg5SDM4Mi4wODU2NFYyNjUuMTk2ODhIMzYzLjA4NTY0WiIvPgo8dXNlIGRhdGEtdGV4dD0iUyIgeGxpbms6aHJlZj0iI2ZvbnRfMF84MyIgdHJhbnNmb3JtPSJtYXRyaXgoOS41LDAsMCwtOS41LDM4OS42ODU2NSw1My44NTA2MTgpIi8+Cjx1c2UgZGF0YS10ZXh0PSJjIiB4bGluazpocmVmPSIjZm9udF8wXzk5IiB0cmFuc2Zvcm09Im1hdHJpeCg5LjUsMCwwLC05LjUsMzk1LjcxODE1LDUzLjg1MDYxOCkiLz4KPHVzZSBkYXRhLXRleHQ9Im8iIHhsaW5rOmhyZWY9IiNmb250XzBfMTExIiB0cmFuc2Zvcm09Im1hdHJpeCg5LjUsMCwwLC05LjUsNDAwLjk0MzE2LDUzLjg1MDYxOCkiLz4KPHVzZSBkYXRhLXRleHQ9InIiIHhsaW5rOmhyZWY9IiNmb250XzBfMTE0IiB0cmFuc2Zvcm09Im1hdHJpeCg5LjUsMCwwLC05LjUsNDA2Ljc1NzE1LDUzLjg1MDYxOCkiLz4KPHVzZSBkYXRhLXRleHQ9ImUiIHhsaW5rOmhyZWY9IiNmb250XzBfMTAxIiB0cmFuc2Zvcm09Im1hdHJpeCg5LjUsMCwwLC05LjUsNDEwLjQ1ODU0LDUzLjg1MDYxOCkiLz4KPHVzZSBkYXRhLXRleHQ9IiAiIHhsaW5rOmhyZWY9IiNmb250XzBfMzIiIHRyYW5zZm9ybT0ibWF0cml4KDkuNSwwLDAsLTkuNSw0MTYuMzAxMDQsNTMuODUwNjE4KSIvPgo8dXNlIGRhdGEtdGV4dD0iciIgeGxpbms6aHJlZj0iI2ZvbnRfMF8xMTQiIHRyYW5zZm9ybT0ibWF0cml4KDkuNSwwLDAsLTkuNSw0MTkuMzIyMDMsNTMuODUwNjE4KSIvPgo8dXNlIGRhdGEtdGV4dD0iZSIgeGxpbms6aHJlZj0iI2ZvbnRfMF8xMDEiIHRyYW5zZm9ybT0ibWF0cml4KDkuNSwwLDAsLTkuNSw0MjMuMDIzMzksNTMuODUwNjE4KSIvPgo8dXNlIGRhdGEtdGV4dD0iZCIgeGxpbms6aHJlZj0iI2ZvbnRfMF8xMDAiIHRyYW5zZm9ybT0ibWF0cml4KDkuNSwwLDAsLTkuNSw0MjguODY1OSw1My44NTA2MTgpIi8+Cjx1c2UgZGF0YS10ZXh0PSJ1IiB4bGluazpocmVmPSIjZm9udF8wXzExNyIgdHJhbnNmb3JtPSJtYXRyaXgoOS41LDAsMCwtOS41LDQzNC44OTgzOSw1My44NTA2MTgpIi8+Cjx1c2UgZGF0YS10ZXh0PSJjIiB4bGluazpocmVmPSIjZm9udF8wXzk5IiB0cmFuc2Zvcm09Im1hdHJpeCg5LjUsMCwwLC05LjUsNDQwLjkyMTQsNTMuODUwNjE4KSIvPgo8dXNlIGRhdGEtdGV4dD0idCIgeGxpbms6aHJlZj0iI2ZvbnRfMF8xMTYiIHRyYW5zZm9ybT0ibWF0cml4KDkuNSwwLDAsLTkuNSw0NDYuMTQ2NCw1My44NTA2MTgpIi8+Cjx1c2UgZGF0YS10ZXh0PSJpIiB4bGluazpocmVmPSIjZm9udF8wXzEwNSIgdHJhbnNmb3JtPSJtYXRyaXgoOS41LDAsMCwtOS41LDQ0OS44NzA0LDUzLjg1MDYxOCkiLz4KPHVzZSBkYXRhLXRleHQ9Im8iIHhsaW5rOmhyZWY9IiNmb250XzBfMTExIiB0cmFuc2Zvcm09Im1hdHJpeCg5LjUsMCwwLC05LjUsNDUyLjUxMTM5LDUzLjg1MDYxOCkiLz4KPHVzZSBkYXRhLXRleHQ9Im4iIHhsaW5rOmhyZWY9IiNmb250XzBfMTEwIiB0cmFuc2Zvcm09Im1hdHJpeCg5LjUsMCwwLC05LjUsNDU4LjMyNTM5LDUzLjg1MDYxOCkiLz4KPHVzZSBkYXRhLXRleHQ9IiAiIHhsaW5rOmhyZWY9IiNmb250XzBfMzIiIHRyYW5zZm9ybT0ibWF0cml4KDkuNSwwLDAsLTkuNSw0NjQuMzQ4NCw1My44NTA2MTgpIi8+Cjx1c2UgZGF0YS10ZXh0PSImI3gwMDNlOyIgeGxpbms6aHJlZj0iI2ZvbnRfMF82MiIgdHJhbnNmb3JtPSJtYXRyaXgoOS41LDAsMCwtOS41LDQ2Ny4zNjk0LDUzLjg1MDYxOCkiLz4KPHVzZSBkYXRhLXRleHQ9IjEiIHhsaW5rOmhyZWY9IiNmb250XzBfNDkiIHRyYW5zZm9ybT0ibWF0cml4KDkuNSwwLDAsLTkuNSw0NzUuMzMwMzksNTMuODUwNjE4KSIvPgo8dXNlIGRhdGEtdGV4dD0iJSIgeGxpbms6aHJlZj0iI2ZvbnRfMF8zNyIgdHJhbnNmb3JtPSJtYXRyaXgoOS41LDAsMCwtOS41LDQ4MS4zNzIzOSw1My44NTA2MTgpIi8+Cjwvc3ZnPgo="/><figcaption>图 8。横轴是搜索轮次，纵轴是本轮继续改善的内核数。Saturn 的 VLEN 为 512 位。超过 1% 的系列在第一轮为 28，第八轮为 2。Chern 等人原图，CC BY 4.0，原样呈现。<a href="https://arxiv.org/html/2612.01113v1#S7.F8">原图及图注</a> · <a href="https://creativecommons.org/licenses/by/4.0/">授权条款</a></figcaption></figure>
+
+<h4>先把被普通采样漏掉的 NaN 写进用例</h4>
+<p>作者在 FP32 转 FP16 内核中发现，某个优化候选删掉了 NaN 处理，采样 <code>[-1,1]</code> 的具体检查仍能通过。求解器给出的反例是 FP32 位型 <code>0xffffffff</code>，改写候选写出了半精度负无穷 <code>0xfc00</code>。把这个元素放在最后一个有效位置，再放一个可精确表示的正常值 1.0 作对照。对同一已固定的输入长度和 VLEN，把参考与候选的输出按文中策略逐元素比较，观察正常值是否写出 <code>0x3c00</code>、NaN 是否仍按参考被分类为 NaN。输出末尾再放哨兵检查误写。这个测试能定位数值分类和尾部写回。若关心 FP 异常标志或越界读，再加对应观察点。复现制品提供两阶段生成核、验证入口与基准数据。本刊核对了循环和位型，未运行 SMT 或 FireSim。<a href="https://arxiv.org/html/2612.01113v1#S7.SS3">原文 §7.3</a> · <a href="https://arxiv.org/html/2612.01113v1#A1">制品的命令和环境</a></p>
+
+<h2 id="cpu">通用处理器架构</h2>
+
+<h3 id="nop-generator">NoP Generator 把 D2D 带宽和封装可行性带回 chiplet 划分</h3>
+<p><em>NoP Generator: Package-Aware Co-Design of Chiplet Systems</em></p>
+<p>预印本 arXiv:2611.37169v1。复旦大学 Yishan Zhang、Lei Shen，11 月 27 日投稿，11 月 30 日列入 arXiv cs.AR 公告。<a href="https://arxiv.org/abs/2611.37169v1">版本记录</a> · <a href="https://arxiv.org/html/2611.37169v1">公开全文</a> · <a href="https://github.com/12zys/NoP-Generator/tree/e50dd8dd3433c7337b7dfb4d5d68a62302c62ff5">代码、用例及实验脚本</a></p>
+<p>若几个计算块共享一个有硬带宽上限的内存端口，先把它们的并发约束交给划分和路由，再选 D2D 接口。先按独立峰值切图，会把互斥的流量都记成同时发生。只按跨 die 流量最小切图，又可能留下太多互通的 die 对，最后靠多跳和更多 PHY 补齐。NoP Generator（NoPG）把这两个问题放进同一条搜索流程，条件是团队能给出可追溯的流量预算、跳数上限及封装工艺库。<a href="https://arxiv.org/html/2611.37169v1#S3.SS2">流量域和优化目标</a></p>
+<h4>同一个接收端形成两种链路预算</h4>
+<p>取图 1 的三个功能块。本刊把输入缩成两条读流，A、B 各能向 S 发 64 GB/s，S 保证任意时刻接收总量不超过 64 GB/s。先只算单向需求。若按独立峰值算，A、B 即使同在一片 die，共用的 A/B→S 链路仍会被算成 128 GB/s。若保留接收端约束，输入 <code>(64,0)</code> 和 <code>(0,64)</code> 都合法，<code>(64,64)</code> 不合法。一条共用直连只需 64 GB/s。若把 A、B 拆开、分别直连 S，各端口需独立应对自己的合法 64 GB/s 峰值，封装上两条边合计仍需要 128 GB/s 单向能力。每条物理边都要容纳所有可能落在自身上的合法流量。图 1 可对照左侧共用的边和右侧各自的边。这里的 64 GB/s 是示意数值，最终接口数量还由双工组织和单个接口的定档带宽决定。<a href="https://arxiv.org/html/2611.37169v1#S1.F1">原图 1</a> · <a href="https://arxiv.org/html/2611.37169v1#S3.E3">式 3</a></p>
+<div aria-label="正文表格 2" class="table-scroll compact" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">A/B 的放置</th>
+<th scope="col">计入的峰值组合</th>
+<th scope="col" style="text-align:right">两条流需要的单向封装容量</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>同片，共用一条直连</td>
+<td>分别取峰再相加</td>
+<td style="text-align:right">128 GB/s</td>
+</tr>
+<tr>
+<td>同片，共用一条直连</td>
+<td>受 S 接收预算约束</td>
+<td style="text-align:right">64 GB/s</td>
+</tr>
+<tr>
+<td>分片，各自直连</td>
+<td>两条边各取合法峰值</td>
+<td style="text-align:right">128 GB/s</td>
+</tr>
+</tbody>
+</table></div>
+<p>论文的 MI300X 模型让 40 个 CU 共享 16 个 L2 通道。论文把流量域定义为「which flow rates can occur together」，即系统允许同时出现哪些流量。假设每个 CU 的速率均匀分到 16 通道，单个 CU 对某一通道的读峰值是 16.8 GB/s。逐个求峰再相加会得到 672 GB/s，加入 L2 通道的共享读预算后联合峰值为 268.8 GB/s。这个比例由流量矩阵和预算共同决定。如果输入地址映射会长期把请求压到少量 L2 通道，评审时要换矩阵或补一组偏斜场景。作者给出的数属于架构模型。<a href="https://arxiv.org/html/2611.37169v1#S3.F3">图 3 与式 2</a></p>
+<h4>划分、路由与封装约束</h4>
+<ol>
+<li>划分器读取功能块、参考面积、合法工艺和逻辑流，保存块到 die 的映射以及每个复用类的工艺。假如有 4 片 A 和 4 片 B，只合一对会在 A、B 两套一次性工程费用（NRE）之外加入一套 AB。最后一份 A、B 都被替换后，只剩 AB 的设计 NRE。批量合并一次提交整个替换方案，避免「先付三套设计费」的中间状态把它过早淘汰。候选仍要过工艺、面积和供数筛选，复用同版图还能要求每份 die 为最繁忙的实例保留接口。<a href="https://arxiv.org/html/2611.37169v1#S4.SS2">批量合并与 NRE</a></li>
+<li>路由器逐流核对跳数。两端同 die 的流计入本片 NoC 负载。跨 die 的流可在兼容的最短路径上均分，各边以路由份额对同一流量域取最大值。例中的 A→S 若允许两跳并经 B 转发，A 的读流同时出现在 A→B 与 B→S；后者和 B 的直接读流共用 S 的 64 GB/s 预算。若 A→S 只准一跳，这条转发路线直接失效。实现还要按接口组织换算容量。收发共享的接口取两方向并发总峰值，等宽独立收发取更大方向峰值的两倍。<a href="https://arxiv.org/html/2611.37169v1#S5.SS3">路由与式 18</a></li>
+<li>封装阶段选择接口档位。有机载板、硅中介层和 3D 互连各有带宽密度、可达长度和装配参数。链路需求除以单接口带宽后向上取整，再检查 die 边缘可布接口长度、平面连线距离和垂直重叠。同一种 die 复用时还要为不同实例的连接保留共用接口位置。原图 7 左侧展示候选怎样被边缘长度和堆叠层约束剔除，右侧再检查两个 die 的接口能否实际对上。搜索内部用连续化成本估计排序，最终成本按所得布局计算，含制造、测试、装配、良率损失和摊销 NRE。<a href="https://arxiv.org/html/2611.37169v1#S6.F7">原图 7 与物理实现</a></li>
+</ol>
+<h4>为什么切图分数更小，装上的带宽却更多</h4>
+<p>表 V 的 Sapphire Rapids 模型可把划分这个变量单独看清。作者拿公开架构重建四片 XCC 的 Manual 参考。同一功能块、流量域、跳数和后端下，用 KaHyPar v1.3.7 替换 NoPG 的划分搜索。容量优化以 Manual 的单封装成本为上限，产量固定为一百万件。作者以这套基线的路由和名义链路速率校准相关流量预算，再把预算原样用于两种划分。对照能看出搜索对同一输入的影响。真实产品如果有别的流量预算，需先换掉这套校准条件。KaHyPar 给出的加权切割值更小，但产生 54 个互通 die 对。74.2% 的 core–LLC 对经过多跳，沿途链路都要计入容量。NoPG 的划分产生 13 个互通 die 对，最终装上的容量降到 5.920 TB/s，代价是靠近成本上限。下面的容量包含按接口档位取整后的已配带宽，每条物理边计一次。这里的容量合计衡量各链路装了多少带宽。如果数据经中间 die 转发，同一份数据可能耗用两条物理边，合计数不能拿来当成系统的有效吞吐。<a href="https://arxiv.org/html/2611.37169v1#S7.F8">原图 8</a> · <a href="https://arxiv.org/html/2611.37169v1#S7.T5">表 V</a> · <a href="https://arxiv.org/html/2611.37169v1#S7.SS2.SSS2">KaHyPar 划分对照</a></p>
+<div aria-label="正文表格 3" class="table-scroll compact" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">Sapphire Rapids 容量模式</th>
+<th scope="col" style="text-align:right">模型成本（美元/封装）</th>
+<th scope="col" style="text-align:right">已配容量（TB/s）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Manual</td>
+<td style="text-align:right">986.24</td>
+<td style="text-align:right">10.240</td>
+</tr>
+<tr>
+<td>KaHyPar，同后端</td>
+<td style="text-align:right">934.31</td>
+<td style="text-align:right">27.328</td>
+</tr>
+<tr>
+<td>NoPG</td>
+<td style="text-align:right">978.83</td>
+<td style="text-align:right">5.920</td>
+</tr>
+</tbody>
+</table></div>
+<p>七个模型按成本搜索，几何均值成本较各自 Manual 低 26.9%，已配容量几何均值却是 5.344 倍。限制成本不超过各自 Manual、改按容量搜索后，已配容量低 16.8%，成本低 2.1%。生产规模还会改变 NRE 与装配费用的相对权重。GA100 模型从一万件改到一亿件时，作者的搜索从分开复用 6 纳米计算 die 和 28 纳米 L2 die，转为把 L2 收进 6 纳米计算 die。后者垂直键合从 27 处降到 12 处；相对一万件方案，每个封装的模型装配成本少 79.97 美元。这里比较的是给定输入和搜索预算下找到的解，作者没有对拥塞延迟、死锁、功耗或温度做端到端验证，EMIB 等也使用了论文列出的接口近似。<a href="https://arxiv.org/html/2611.37169v1#S7.T5">目标对照</a> · <a href="https://arxiv.org/html/2611.37169v1#S7.F11">图 11</a> · <a href="https://arxiv.org/html/2611.37169v1#S8">模型边界</a></p>
+<h4>评审先改一条流量约束</h4>
+<p>先固定 A、B、S 的工艺、拓扑选项、PHY 档位与产量，扫 <code>(64,0)</code>、<code>(0,64)</code>、<code>(32,32)</code> 三个点，检查共用边在每点都满足其单向预算。再把 S 的联合上限放到 128 GB/s，加入 <code>(64,64)</code>。共用边的最坏需求应从 64 升到 128 GB/s，分别直连方案的每条边仍为 64 GB/s。另把允许两跳的转发候选改成一跳约束，检查工具是否在投入 floorplan 之前剔除该候选。若两条路径的差异刚好跨过一个 PHY 档位，再把排队、内部 NoC 仲裁和热约束纳入下一轮。上述最小对照按式 3 手算，未运行作者的布局求解器。作者公开用例依赖 Gurobi，复现表 V 时还要记录求解预算和可行状态。<a href="https://github.com/12zys/NoP-Generator/tree/e50dd8dd3433c7337b7dfb4d5d68a62302c62ff5">制品复现入口</a> · <a href="https://arxiv.org/html/2611.37169v1#S7.T4">实验配置</a></p>
+
+<h2 id="open">开源项目与规范</h2>
+<h3>NEMU 的整数矩阵乘累加补上饱和状态</h3>
+<p>香山 NEMU 主干 · 2026-12-04 · OpenXiangShan/NEMU #1322 · 固定提交 <code>b4dd0fcb2526</code></p>
+<p>验证带饱和的 AME 整数 <code>mmacc</code> 时，把累加器、<code>msat[0]</code> 和 <code>mcsr[2]</code> 都纳入通过条件。旧版 NEMU 在 <code>msaten=1</code> 时已经会钳位 int32 结果，但饱和位从 0 开始时，<code>msat</code> 与 <code>mcsr</code> 均读回 0。玄铁公开的矩阵扩展说明将 <code>xmsat</code> 定义为累积状态，原文摘录是 “has had to saturate an output value to fit into a destination format”。只要有一次输出必须靠钳位才能装进目标格式，软件就应能读到这个状态。这里讨论的是香山 AME 实现，用独立 tile 和累加器寄存器。<a href="https://github.com/XUANTIE-RV/riscv-matrix-extension-spec/blob/56d280aaa3641e4b935564f58942467018e498af/spec/program_model.adoc#L54-L60">玄铁公开说明</a> · <a href="https://github.com/OpenXiangShan/NEMU/issues/1321">公开指令序列</a></p>
+<p>对一个 <code>m=n=k=1</code> 的 tile，取两个 int8 值 127，把 int32 累加器设为 <code>0x7fffffff</code>。整数路径取出两个源元素和旧累加值，在 C 中算出超过 int32 上限的结果，再写回上限。补丁在正、负钳位分支都置 <code>msat</code>，在整数分支结束时把它同步到 <code>mcsr</code> 的独立存储。下一条无溢出的指令不会清掉已置位的 <code>msat</code>。NEMU 的宿主向量化内核在 <code>msaten=1</code> 时让出执行，饱和用例走这里的逐元素路径。<a href="https://github.com/OpenXiangShan/NEMU/blob/b4dd0fcb25264f2400e97df78c3dae40c4469f03/src/isa/riscv64/instr/ame/mcompute.h#L79-L121">整数分支</a> · <a href="https://github.com/OpenXiangShan/NEMU/blob/b4dd0fcb25264f2400e97df78c3dae40c4469f03/src/isa/riscv64/instr/ame/mcompute_impl.c#L556-L568">宿主向量化入口</a></p>
+
+<h4 id="ame-msat-regression">本期回归同时读回累加器、msat 和 mcsr</h4>
+<p>取 NEMU 母提交 <code>e20e140717f1</code> 和修复提交 <code>b4dd0fcb2526</code>，采用独立解释器的 <code>riscv64-matrix-xs_defconfig</code>。开矩阵状态，设 <code>m=n=k=1</code>，把两个源配置为 int8，把累加器配置为 int32。按公开探针装入 <code>tr0</code>、<code>tr1</code> 和 <code>acc0</code>。各行独立初始化，除最后一行外先写 <code>xmsat=0</code>。执行 <code>mmacc acc0, tr1, tr0</code>，完成后读回 <code>acc0</code>、<code>xmsat[0]</code> 和 <code>xmcsr[2]</code>。在修复版上，读出的两处饱和位应分别等于表中的值。<a href="https://github.com/OpenXiangShan/NEMU/issues/1321">裸机探针</a> · <a href="https://github.com/OpenXiangShan/NEMU/commit/e20e140717f1d801952af6d707513a62fe179133">母提交</a></p>
+<div aria-label="正文表格 4" class="table-scroll compact" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">输入与条件</th>
+<th scope="col"><code>acc0</code></th>
+<th scope="col">两处饱和位</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0x7fffffff + 127×127</code>，开启饱和</td>
+<td><code>0x7fffffff</code></td>
+<td>1</td>
+</tr>
+<tr>
+<td><code>0x80000000 + 127×(-127)</code>，开启饱和</td>
+<td><code>0x80000000</code></td>
+<td>1</td>
+</tr>
+<tr>
+<td><code>7 + 3×(-2)</code>，开启饱和</td>
+<td><code>0x00000001</code></td>
+<td>0</td>
+</tr>
+<tr>
+<td><code>0x7fffffff + 127×127</code>，关闭饱和</td>
+<td><code>0x80003f00</code></td>
+<td>0</td>
+</tr>
+<tr>
+<td><code>7 + 3×(-2)</code>，开启饱和，预置两处状态为 1</td>
+<td><code>0x00000001</code></td>
+<td>1</td>
+</tr>
+</tbody>
+</table></div>
+<p>作者的四组裸机测试中，正、负溢出的累加器前后均正确，退出码因饱和位补齐从 3 变成 0。无饱和与关闭饱和两组前后均通过。本刊用 Apple Clang 17 在 arm64 macOS 上编译两个固定提交的原始整数分支，用容量为一个元素的 tile 和 CSR 桩执行表中五组。五组都通过预期。两个溢出用例在母提交上均读回两个 0。整套解释器的测试结果来自补丁作者，本刊执行了两个版本的 C 片段和桩。<a href="https://github.com/OpenXiangShan/NEMU/pull/1322">合入与作者结果</a></p>
+<p>移到 RTL 后，按该实现规定等待矩阵操作完成。由软件读两处 CSR，再比对目的累加器。该 NEMU 路径在 <code>CONFIG_SHARE_REF</code> 下被编译掉，问题记录说明普通 difftest 会从 DUT 同步 <code>msat</code>，两边状态相等仍可能漏掉错误。香山 CUTE 对应的 RTL 问题在本期核对时仍开放。<a href="https://github.com/OpenXiangShan/NEMU/blob/b4dd0fcb25264f2400e97df78c3dae40c4469f03/src/isa/riscv64/difftest/ref.c#L194-L205">NEMU 状态同步代码</a> · <a href="https://github.com/OpenXiangShan/CUTE/issues/81">CUTE #81</a></p>
+
+<h3 id="bf16-fma">BF16 扩宽融合乘加在累加后舍入</h3>
+<p>RISC-V ISA 手册主干 · 2026-11-29 16:15（北京时间） · #3561 · 固定提交 <code>1fadd440b293</code></p>
+<p>实现 <code>vfwmaccbf16.vv</code> 或 <code>vfwmaccbf16.vf</code> 时，应同时验证最终 FP32 结果和异常位。把乘积超出 FP32 指数范围、相加后又能精确表示的输入加进回归。旧手册列出的等价指令序列没有切换到 <code>SEW=32</code>，最后一条 <code>vfmacc</code> 仍按半精度执行。编辑修订改用逐元素定义，明确乘积在内部保持精确，最终和按 <code>frm</code> 舍入一次。原文的限定是「even when its exponent is outside the FP32 range」，即乘积的指数超出 FP32 范围时也要保留精确乘积，继续做融合加法。<a href="https://github.com/riscv/riscv-isa-manual/commit/1fadd440b293847fc90d4ba9317f5974e622c759">手册改动</a></p>
+<p>用 <code>SEW=16</code>、<code>LMUL=1</code>、<code>vl=1</code>、<code>vstart=0</code>、<code>vm=1</code>、RNE，清空 <code>fflags</code>，源与目的寄存器组分离。两个 BF16 输入都是 <code>0x5f80</code>（2⁶⁴），FP32 累加器取 <code>0xff000000</code>（−2¹²⁷）。精确乘积为 2¹²⁸，和是可精确表示的 2¹²⁷，预期目的低元素为 <code>0x7f000000</code>、<code>OF=NX=0</code>。如果设计先把乘积舍入为 FP32，乘积在 RNE 下就变成正无穷，接着加上有限的负数仍为正无穷，并留下 <code>OF=NX=1</code>。本刊在 arm64 macOS 上用 C <code>fmaf</code> 与拆开的 FP32 乘、加核了两组位模式和异常标志。向量掩码、重启及芯片流水线需在对应 DUT 上单独验证。<a href="https://github.com/riscv/riscv-isa-manual/blob/1fadd440b293847fc90d4ba9317f5974e622c759/src/unpriv/zvfbfwma.adoc#L85-L104">ZVFBFWMA 对应版本</a></p>
+<h3>LLVM 回撤无 fast-math 的 select 型浮点归约</h3>
+<p>LLVM 主干 · 2026-12-05 · #249077 · 固定提交 <code>bdea32bf8d8a</code></p>
+<p>第 003 期报道的 select 型 min/max 路径已从 LLVM 主干撤回。Petr Hosek 报告在构建启用 PGO 与 Full LTO 的 Clang 工具链时，带断言的阶段一 <code>ld.lld</code> 在循环向量化的 <code>computeMaxVF</code> 报出循环计数断言。撤回提交移除了这次新加的两种归约分类，并相应回退 AArch64、Arm 和通用 LoopVectorize 测试预期。做编译或性能对照时，锁定原合入点与回撤点，在两边运行同一组 NaN、带符号零和常规有限值输入。把编译成功作为这一对照的第一项检查。<a href="https://qiangjitaibai.github.io/weekly/issues/2026-11-29.html#entry-04">第 003 期</a> · <a href="https://github.com/llvm/llvm-project/pull/243462#issuecomment-7404544344">报告</a> · <a href="https://github.com/llvm/llvm-project/commit/bdea32bf8d8a73776eda532fd5b46d20d5a5849f">撤回提交</a></p>
+
+<h2 id="patents">专利</h2>
+
+<h3 id="amd-stack-cache">AMD 把跨裸片的缓存回复排到同一拍</h3>
+<p>美国授权专利 US12817800B2，<em>Z-Dimension Cache Layer Pipelining</em>。 申请人及受让人为 Advanced Micro Devices, Inc.，发明人为 Paul James Moyer。申请及最早优先权见 2024-06-27，同一美国申请 US18/757,305 于 2026-01-01 首次公开为 US20260003806A1。本期采用 2026-12-01 授权事件。<a href="https://patentsgazette.uspto.gov/week48/OG/html/1553-1/US12817800-20261201.html">USPTO 授权公报</a> · <a href="https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/12817800">授权原件</a> · <a href="https://patents.google.com/patent/US20260003806A1/en#family">A1 同族及申请时间线</a></p>
+<p>如果一笔缓存访问要拼齐多个裸片上的数据，可以把等待、匹配和重排收在堆叠接口的调度器里，让控制器一次接齐整组数据。决定这样做之前，先确认哪些回复确实要等齐。对能独立交付的近层命中，若也套用同一组屏障，额外的等待会直接落到使用者的关键路径上。专利的权利要求 1 把接口目标写为「during a common clock cycle for processing」，即让控制器在同一时钟周期内处理这组回复。<a href="https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/12817800#page=17">授权原件，第 17 页</a></p>
+<p>图 3 上半部的请求和下半部的回复顺序不同。控制器向第 1、N、2 层依次发出 302、304、306，三层各自处理请求并在经过本层的延迟逻辑后返回。调度器实际先收到第 1 层的 320，再收到第 2 层的 322，最后收到第 N 层的 324。它先存下回复，根据已记录的发出顺序把 324 放回 320 与 322 之间，到齐后再同时交给控制器。图中左下角那组箭头给的是控制器何时看见齐全的回复，右侧进入调度器的三条箭头给的是接口收到各回复的先后。<a href="https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/12817800#page=5">授权原件图 3，第 5 页</a></p>
+<div aria-label="正文表格 5" class="table-scroll compact" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">观察位置</th>
+<th scope="col">图 3 的顺序</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>控制器发出</td>
+<td>第 1 层 → 第 N 层 → 第 2 层</td>
+</tr>
+<tr>
+<td>调度器收到</td>
+<td>第 1 层 → 第 2 层 → 第 N 层</td>
+</tr>
+<tr>
+<td>控制器取用</td>
+<td>同一拍按第 1、N、2 层呈现</td>
+</tr>
+</tbody>
+</table></div>
+<p><em>表按 Paul James Moyer 的 US12817800B2 图 3 整理。箭头只表先后。</em></p>
+<p>授权从属项把两处工作拆开。第 8 项回引第 1 项，限定每层按自己在堆栈中的位置施加回复延迟。第 4 项也回引第 1 项，增加缓冲回复的调度器。第 6 项回引第 4 项，按请求的先后重排回复。第 7 项再回引第 6 项，明确允许回复的接收顺序异于发出顺序。另一条独立方法项是第 17 项，其从属第 19 项写明，调度器要等每个请求都有对应回复，才让控制器访问这一组。<a href="https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/12817800#page=17">授权原件，第 17–18 页</a></p>
+<p>说明书还举了一个拆分数据的例子，同一个地址的四个等份分散在四层，各层处理其中一份。按这一用途评审，固定各裸片的阵列延迟和互连宽度，对比「接口先拼齐」与「控制器逐片接收再拼齐」。给同一组的近层、远层回复分别填不同数据，令远层晚到，并紧接着发另一组请求。逐拍核对两组的归属、组完成时间与控制器侧缓冲峰值。再用独立的近层命中测一次首个可用数据的延迟，确认组内等待有没有扩散到本可提前结束的访问。这些是按图 3 提出的对照，公开授权文件提供机制与示例，未给出该对照的 RTL、实测延迟、吞吐或 PPA，也未指明采用该方案的具体产品。<a href="https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/12817800#page=5">授权原件，图 3 与图 4</a></p>
+
+<h2 id="ai">AI 工程实践</h2>
+
+<h3 id="office-edits">AI 辅助办公 · Wyndo 在 Claude Docs 审阅段落改写</h3>
+<p>AI Maker 作者 Wyndo 在 12 月 1 日复盘了自己写周刊的流程。他此前把研究笔记、草稿和表现数据放在本地 Markdown 项目里，让 Claude Code 从同一目录读取上下文。现在如果要重写一段，他把稿件留在 Claude Doc 中，让 Claude 把改写作为「a suggested edit」返回。他看过差异，再决定是否接受这条编辑建议。复盘没有刊出该段原稿、实际提示词、接受比例或耗时。<a href="https://aimaker.substack.com/p/using-ai-to-be-more-ambitious">Wyndo 的原始复盘</a></p>
+
+<h3 id="weekly-skill">本周热门 AI Skill · Grilling 按依赖顺序追问设计决定</h3>
+<p>当一项选择左右后续问题时，Matt Pocock 的 <code>grilling</code> 只把已具备前置条件的问题排进当前一轮。它把同一轮问题编号并给推荐答案，等答复后再排下一轮。原始 <code>SKILL.md</code> 是 MIT 许可的文字指令，没有配套脚本。Open Skills 列出 Codex、Claude Code、Cursor 等支持的客户端。仓库的安装入口可单选该技能，运行 <code>npx skills add mattpocock/skills --skill grilling</code>，然后在能读取该技能的客户端里提出要检验的方案。若事实查询要按原文委派，客户端需提供子代理能力。<a href="https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md">原始 SKILL.md</a> · <a href="https://github.com/mattpocock/skills/blob/main/LICENSE">MIT 许可证</a> · <a href="https://openskills.app/skills/grilling">安装与支持列表</a></p>
+<p>Open Skills 在 12 月 5 日 06:00 UTC 更新的滚动周榜中，把 Grilling 列在第 5，显示该条目周增约 4.58 万安装。此榜按安装增量排，页面显示 239 项结果且每个仓库仅展示领先的一项。榜单的七天统计截止于这次更新，早于本刊窗口结束。该计数来自目录追踪的公开安装信号，不能折算成独立用户数。<a href="https://openskills.app/skills?sort=trending">Open Skills 周榜</a> · <a href="https://openskills.app/skills/grilling">榜单与数据说明</a></p>
+
+<h3 id="weekly-project">本周热门 AI 开源项目 · Orca 把并行编码会话放进各自的工作区</h3>
+<p>Stably AI 的 Orca 将编码代理的会话、终端和 Git worktree 放在一个桌面入口，支持把不同任务分到不同工作区，再回到对应会话审查改动。项目以 MIT 许可公开源码，可从官网下载桌面版，再按文档配置已在使用的 Claude Code、Codex 等工具。项目本身也提供远端运行和移动端入口。本期核对到公开安装说明，未运行客户端。<a href="https://github.com/stablyai/orca">仓库及用法</a> · <a href="https://github.com/stablyai/orca/blob/main/LICENSE">MIT 许可证</a> · <a href="https://orca.dev/download">下载</a></p>
+<p>Trend.ondo.sh 以韩国时间 12 月 4 日 07:30 的日快照回看七天。在曾进入 GitHub Trending 的仓库中，Orca 的 Star 增量为 13,927，列该站「Rising this week」第 1。同一快照所载 GitHub 原榜周排名是第 11，属于另一排序。快照的七天截止点早于本刊窗口末端。<a href="https://trend.ondo.sh/github/2026-12-04/en.html#rising-this-week">12 月 4 日榜单存档</a></p>
+
+<h3 id="montebianco">AI 辅助 RTL · MonteBianco 让香山两版 RTL 共用端口检查</h3>
+<p><em>MonteBianco: an LLM pipeline to translate the Xiangshan CPU from Chisel to readable SystemVerilog</em></p>
+<p>预印本 arXiv:2612.04389v1。Davide Schiavone、Francesco Conti、Davide Rossi、Luca Benini，11 月 30 日投稿，12 月 4 日列入 arXiv cs.AR 公告。论文首页未列署名单位。所用上游为昆明湖 <code>MinimalConfig</code>，单核、TileLink、HuanCun L3。论文未附 MonteBianco RTL 或证明制品入口。<a href="https://arxiv.org/abs/2612.04389v1">版本记录</a> · <a href="https://arxiv.org/html/2612.04389v1">公开全文</a> · <a href="https://github.com/OpenXiangShan/XiangShan/commit/8604d87ff">上游固定提交</a></p>
+<p>如果接手方需要长期维护生成后的 RTL，先由工具固定每个参数变体的端口映射，再让 AI 重写模块体。这样，同一个 FIRRTL 参考版本可用来检查生成的 SystemVerilog，同时保留 <code>Bundle</code> 的字段结构。昆明湖的 Tage 有一个生成版本摊开到 1,356 个标量端口。审阅接口改动时，工程师得从扁平信号名还原字段分组。多份加法器变体若分别接管，修正一个位宽还要排查其他变体。单纯把扁平代码交给模型重排，逐位等价仍可能通过，接口依旧难读。<a href="https://arxiv.org/html/2612.04389v1#S1">基线与动机</a></p>
+<h4>先让两边在同一组输入上对齐</h4>
+<p>设一个简化模块在复位后第一次握手时，把 8 位 payload 及 2 位 tag 存进寄存器，下一拍输出。输入 <code>valid=1, ready=1, data=0x81, tag=2</code>。旧路径让 <code>valid</code>、<code>data</code>、<code>tag</code> 三组独立线进入扁平参考模块，下一拍的扁平端口输出为 <code>data=0x81, tag=2</code>。新路径在验证 wrapper 把这些线按元数据接到 packed struct 的同名字段，读取和寄存由可读 SV 完成，最后 wrapper 解包回同一组输出。若把 tag 的两位弄反，新路径会解出 1，数据仍是 0x81。只比较 data 的测试会通过，逐位比较 tag 的检查则在同一拍失配。这是本刊构造的示意，未假定香山某条接口恰好使用这组位宽或延迟。<a href="https://arxiv.org/html/2612.04389v1#S2.SS1">端口 wrapper 与比较边界</a></p>
+<p>论文称参考 RTL 为「strictly a verification oracle」。做逐位比较时，firtool 产物只充当判定参照。重写模块时从 Chisel 读端口、枚举、参数和行为。wrapper 由 FIRRTL 元数据确定性地生成，同一份映射供序列等价性检查（SEC）和双 DUT 协同仿真使用。如果接错某个复用变体的位宽，修元数据处理或生成器，各变体的 wrapper 都能重生；若变体的算术逻辑错，修参数化 SV、重跑这一模块覆盖的每个原变体。<a href="https://arxiv.org/html/2612.04389v1#S2.SS1">原句及实现</a></p>
+<h4>创新点与实现细节</h4>
+<ol>
+<li>子模块先通过检查，父模块再开始翻译。同一批可在多个 worktree 并行，合并按顺序进行。Chisel 间有同类参数实例，也有不同类生成相同逻辑。作者用一个参数模块覆盖 <code>CSA3to2</code> 的七种位宽。跨类归并先做规整源码哈希或 elaboration 后的 AIG（与门及反相器构成的图）比对，也有工程师手动合并普通和字宽加法，或把 CSR 组合拆开。一个新模块吸收多个旧变体时，每个旧变体都有自己的比较。这样可查到某个端点位宽才出现的截断，代价是源码变短后仍要维护多套证明配置。<a href="https://arxiv.org/html/2612.04389v1#S2.SS2">合并与复证</a></li>
+<li>为了让新模块可以接手维护，作者把 <code>Bundle</code> 映射到 <code>typedef struct packed</code>，把复用的类型集中到 package 或头文件。命名、常数、驱动和复位初值由 11 项 CI 检查覆盖，再过 yosys-slang 综合和等价检查。作者遇到过会话声称已经有验证报告，流程随后要求登记结果必须对应磁盘上的报告。也遇到 package、struct 和模块仍有重复，要靠人工审阅去掉，再把可机械检查的规则加回 CI。节省 RTL 行数之后，上游 hard fork 的持续跟进还要为增量翻译和复验付工时。<a href="https://arxiv.org/html/2612.04389v1#S2.SS3">合入条件</a> · <a href="https://arxiv.org/html/2612.04389v1#S3">遇到的问题</a></li>
+<li>工具起初按状态位数派发任务，再按求解器遇到的状态结构调整。登记表保留最后采用的引擎和证明等级。遇到寄存器数组改名导致依赖名称的 EQY 对齐卡住，就用内存匹配脚本，或切到不依赖匹配名称的 ABC dprove；Pono 也可能卡在阵列不变量。作者报告一个约 8.48 万个锁存单元 的 <code>PtwCache</code> 由 ABC 的另一条流程证明。行为 SRAM 跳过 SEC，有界、超时或这类 SRAM 的模块补双 DUT Verilator 仿真和 difftest 探针检查。若表项记的是「运行到 20 万拍没有差异」，复审时应能从登记区分它与无界证明。<a href="https://arxiv.org/html/2612.04389v1#S2.SS3">求解器与仿真后备</a></li>
+</ol>
+<h4>1,617 个无界证明，另有 7 个有界结果和 4 个超时</h4>
+<p>基线固定为作者用同一香山提交、同一 <code>MinimalConfig</code> 生成的 FIRRTL SV。原表 I 以 724 个 Chisel 类为翻译范围，记录生成 RTL 的文件规模和验证终态。行数和模块数的下降体现源代码组织变化，论文只披露综合检查通过，未给同工艺下的面积、频率和功耗对照。<a href="https://arxiv.org/html/2612.04389v1#S2.T1">原表 I</a></p>
+<div aria-label="正文表格 6" class="table-scroll compact" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">作者记录</th>
+<th scope="col">数量或范围</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>扁平参考</td>
+<td>1,842 个变体，约 182 万行</td>
+</tr>
+<tr>
+<td>可读 SV</td>
+<td>695 个设计模块及 30 个验证配套模块，约 29.4 万行</td>
+</tr>
+<tr>
+<td>等价性检查报告</td>
+<td>无界 1,617，有界 7，超时 4，失败 0</td>
+</tr>
+<tr>
+<td>后备协同仿真</td>
+<td>20 万至 100 万拍，按相关模块安排</td>
+</tr>
+</tbody>
+</table></div>
+<p>作者另把两版核都接到 Spike，逐条跟踪每拍最多 8 条提交，以及 GPR、FPR、128 位 VRF、CSR、访存写入和 trap 等架构状态。在覆盖 RVA23、RVV 1.0 及所列扩展的测试中，表达式覆盖 80,972/91,098（88.88%），测试记录里的 7,600 对核无分歧，对应作者所报 22,800 次运行，变化包括全零、全一和随机上电以及内存延迟。作者记录了 55 个在两版核中一致重现的上游缺陷或规范偏离。随机上电还暴露了翻译版才有的错误，例如 <code>CtrlBlock.exceptionVec</code> 有 17 位缺少驱动。普通零初始化仿真容易把这些位当成零。SEC 漏掉的地方包括未覆盖模块、有界或超时，以及预处理时排除的仿真与 difftest 逻辑。<a href="https://arxiv.org/html/2612.04389v1#S4">协同仿真与覆盖</a></p>
+<p>在整 SoC 上，MonteBianco 经 AXI4 适配器接入 Cheshire。作者比较了 hello-world、一个 339 万拍的内存测试及 6 个 SPM/DMA/AXI-RT 应用，报告参考核与翻译核逐拍一致。这个层级能同时经过核内请求、适配器和外设返回，模块 wrapper 的比较只覆盖本模块边界。若设计团队沿用这套流程，应分别留存 SoC 波形和指令提交日志。遇到两核同拍停住的情况，可先查最后一笔提交和内存响应，再用 Spike 区分核的共同问题与集成环境的行为。<a href="https://arxiv.org/html/2612.04389v1#S4">Cheshire 集成结果</a></p>
+<h4>先挑一个有状态的参数模块验收</h4>
+<p>从两种位宽的同一模块开始。固定上游提交、复位、环境假设和合法握手。两路送同一输入并逐拍比较完整输出，再增加一个故意交换 tag 位序的 wrapper 作为负对照。以 8 位 payload 示意，复位后的第一笔仍用 0x81 和 tag=2，然后拉低 ready 一拍，检查双方暂存内容一致，再恢复握手。对 16 位变体改用 0x8101，逐位比对高字节和 tag。正常 wrapper 应在两个位宽下都对齐。交换位序的版本应在 tag 上报错。若形式报告只核了复位全零，再用全一和固定随机种子跑两套 DUT，另从提交端用 ISA 参考核对受影响指令。报告保留实际比较端口、证明类型、仿真拍数和失败波形，旁边记下哪些 <code>ifdef</code> 路径没有进入网表。本刊只用逐位映射核了示意，未重跑作者 RTL、证明或 Spike 活动。<a href="https://arxiv.org/html/2612.04389v1#S2.SS3">作者复核路径</a> · <a href="https://arxiv.org/html/2612.04389v1#S4">集成测试</a></p>
+
+<h3 id="llvm-ai-vl">Codex 辅助生成 RVV 交错访问的汇编检查</h3>
+<p>LLVM #247382 · 2026-12-02 · 固定提交 <code>022436a8eea6</code></p>
+<p>LLVM RVV 后端会把一条宽 <code>vp.load</code> 拆成按段访问的指令。以内存中的四组 <code>[a,b,c]</code> 为例，每组跨度 12 字节，掩码跳过最后一列，段指令只装载前两个字段。宽向量的有效长度仍是 12，段指令的 VL 应按布局的三个字段算成 4。旧代码用实际访问的两个字段作除数，得出请求 AVL 6。此次把原始因子传给长度计算，同时保留实际字段数用于选择 <code>vlsseg2e32.v</code>。提交注明「Codex assisted test generation.」，披露的参与范围是测试生成。<a href="https://github.com/llvm/llvm-project/commit/022436a8eea6ca56033c7d0b5268c2b02f8d775c">LLVM 实现与合入记录</a></p>
+<p>固定测试还把宽 <code>EVL</code> 从 12 改成 4。前四个宽元素含第一组和第二组的第一个字段。按 3 整除有余数，一个段数无法表达这次操作，后端放弃这条段指令路径，测试预期走带掩码的 <code>vle32.v</code> 路径。另一条正常用例固定 <code>vsetivli zero, 4</code> 和 stride 12。如果把这种用法迁移到 LSU 或向量化评审，可以把“两个字段实际搬运”和“每个段在内存跨三个字段”写成两条独立约束，然后用整除及有余数输入分别卡住降级边界。仓库用 RV32 和 RV64 的 <code>llc</code> 与 FileCheck 对汇编形状设预期。本刊看了固定版本差分与地址语义。<a href="https://github.com/llvm/llvm-project/blob/022436a8eea6ca56033c7d0b5268c2b02f8d775c/llvm/lib/Target/RISCV/RISCVInterleavedAccess.cpp#L153-L174">长度计算</a> · <a href="https://github.com/llvm/llvm-project/blob/022436a8eea6ca56033c7d0b5268c2b02f8d775c/llvm/test/CodeGen/RISCV/rvv/fixed-vectors-interleaved-access.ll#L342-L355">整除测试</a> · <a href="https://github.com/llvm/llvm-project/blob/022436a8eea6ca56033c7d0b5268c2b02f8d775c/llvm/test/CodeGen/RISCV/rvv/fixed-vectors-interleaved-access.ll#L2287-L2320">有余数测试</a></p>
+
+<h3 id="ai-offload">AI 辅助处理器架构 · 给卸载估算补一个短任务反例</h3>
+<p>把公开查询数据交给 AI 草拟卸载对照时，可以先让它列清分母、测试是不是同一组，再找总量和单项相反的例子。以下用本期 Dell 公布的单 worker 测量做输入。按全套总时间，默认 GPU 是 1,131 秒，CPU 是 3,164 秒，倍率约 2.80。把 q2 单独拿出来，GPU 是 30.4 秒，CPU 是 15.7 秒。若已有缓存、搬运或队列模型，团队可请 AI 生成「固定工作量、只改提交条件」的最小实验矩阵，再逐一检查哪些观测能区别搬运开销与真正的算子退化。<a href="https://www.dell.com/en-us/infohub/articles/right-job-right-engine-gpu-routing-for-dell-aidp-with-the-nvidia-cudf-router">Dell 单 worker 厂商测量</a> · <a href="#dell-cudf">本期厂商对照</a></p>
+<p>本刊据此定了一组待跑的评审输入。固定一个 GPU worker、主机核数、算子、批大小和并发 1，用同一输入分别跑数据已驻留和每次都要搬入两条路径，记录主机准备、队列等待、传输及 kernel 时间。再用同一输入跑 CPU 基准。输出先核对行数和校验值。如果 GPU 的 kernel 较短，但其端到端时间只在驻留条件下胜出，就把传输或启动代价纳入卸载阈值。如果驻留后仍慢，再比较算子回退、内存读吞吐及实际 occupancy。本刊用脚本核对公布的倍率关系，实验矩阵为本刊推演，尚未执行。</p>
+
+<h2 id="appendix">线索附录</h2>
+<details>
+<summary>展开线索和跨期跟踪</summary>
+<div class="appendix-search" hidden="" id="appendix-search">
+<label for="appendix-query">搜索线索</label>
+<input autocomplete="off" id="appendix-query" type="search"/>
+<span aria-live="polite" id="appendix-status"></span>
+</div>
+<ul>
+<li>低端 FPGA 的整数矢量 RISC-V SoC。Design Gaia 札幌会议议程安排八木优树、吉濑谦二于北京时间 12 月 4 日 13:45 报告，资料编号 RECONF2026-99。后续拿到全文或公开 RTL 后，再查不同 VLEN、单元吞吐和 BRAM 用量能否在同板对照。现有证据为官方议程和论文元数据。<a href="https://ken.ieice.org/ken/paper/20261204Hczt/eng/">官方议程及元数据</a></li>
+<li>IME 部分行访问。新规范变更部分行访问或异常重启，或 Sail、官方测试加入等价用例时，再对照地址与 <code>vstart</code>。本期的 AME 饱和修复属于另一套接口。<a href="https://qiangjitaibai.github.io/weekly/issues/2026-11-29.html#ime-page-regression">第 003 期回归</a> · <a href="https://github.com/riscv/integrated-matrix-extension/releases">IME 发布记录</a></li>
+<li>GPS 提示错位。作者公开可跑制品，或后续实验固定提示表并移动访存阶段边界时，再比对转折附近的 IPC 和提示命中。<a href="https://qiangjitaibai.github.io/weekly/issues/2026-11-29.html#entry-02">第 003 期 GPS 深读</a> · <a href="https://arxiv.org/abs/2611.33859">作者版本记录</a></li>
+</ul>
+</details>
+
+<h2 id="vendor">厂商公开动态</h2>
+
+<h3 id="dell-cudf">Dell 对照同一组 Spark 查询，默认 GPU 仍有 12 条跑得更慢</h3>
+<p>Dell 和 NVIDIA 于 12 月 1 日披露了 cuDF 加速和按作业选择执行路径的两份工程记录。对于周期性查询，先用 Spark 的 CPU 事件日志估计哪些算子可用 GPU、该用什么配置，再在 GPU 上实跑、校验，之后才决定是否迁移。数据平面仍从 ObjectScale 读取 Iceberg/Parquet，Arrow 路径传列批，支持的 Spark 算子交给 cuDF，其他算子可回退 CPU。<a href="https://www.dell.com/en-us/infohub/articles/one-columnar-path-from-storage-to-gpu-dell-aidp-with-apache-arrow-and-nvidia-cudf">路径与配置</a> · <a href="https://www.dell.com/en-us/infohub/articles/right-job-right-engine-gpu-routing-for-dell-aidp-with-the-nvidia-cudf-router">路由工作流</a></p>
+<p>单 DPE worker 的内部测试基于 99 个 TPC-DS 模板生成 116 个查询实例。每种配置测一次，均查询对象存储里的 Iceberg 表。默认 GPU 比 CPU 快的有 104 条，另 12 条变慢。单项 q2 的 CPU/GPU 时间分别是 15.7/30.4 秒，q66 则是 4.9/10.4 秒。同一 GPU 硬件上依次加入 PerfIO 和文件缓存，套件时间从 1,131 秒降至 945 再到 777 秒。如果评估的是迁移收益，至少把每条作业的端到端时间和输出校验留着。套件总时间只能交代总体吞吐取舍。这里是厂商实测。<a href="https://www.dell.com/en-us/infohub/articles/right-job-right-engine-gpu-routing-for-dell-aidp-with-the-nvidia-cudf-router">Dell 单 worker 对照</a></p>
+<div aria-label="正文表格 7" class="table-scroll compact" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">单 worker 路径</th>
+<th scope="col" style="text-align:right">查询总用时</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CPU</td>
+<td style="text-align:right">3,164 秒</td>
+</tr>
+<tr>
+<td>GPU 默认</td>
+<td style="text-align:right">1,131 秒</td>
+</tr>
+<tr>
+<td>同 GPU 加 PerfIO</td>
+<td style="text-align:right">945 秒</td>
+</tr>
+<tr>
+<td>同 GPU 加 PerfIO 和文件缓存</td>
+<td style="text-align:right">777 秒</td>
+</tr>
+</tbody>
+</table></div>
+<p>另一份测试以一台 PowerEdge R770、2 颗 64 核 Xeon 6760P、4 张 RTX PRO 4500、Spark 3.5.7、cuDF 26.08.1，跑 TPC-DS SF1000。Dell 报告 GPU 加 Arrow 对 CPU 平均快 3.9 倍，单项 q38 为 20.39 倍。这个比较同时改变执行设备和列式数据路径，未给出可从这组数里单独拆出的路由收益。Dell 仍将 AIDP 上的路由受控对照列为计划。厂商另报的单 worker 调参及两次路由运行属于不同测试。两篇的数字都来自衍生负载，Dell 未按 TPC-DS 正式发布规则报分。<a href="https://www.dell.com/en-us/infohub/articles/one-columnar-path-from-storage-to-gpu-dell-aidp-with-apache-arrow-and-nvidia-cudf">四卡配置及结果</a> · <a href="https://www.dell.com/en-us/infohub/articles/right-job-right-engine-gpu-routing-for-dell-aidp-with-the-nvidia-cudf-router">路由测试计划与披露边界</a></p>
+
+    </article>
+  </main>
+  <footer class="footer">
+    <div class="wrap">
+      <span>处理器架构与矢量设计周刊</span>
+      <a href="/weekly/">往期周刊 <span aria-hidden="true">↗</span></a>
+    </div>
+  </footer>
+  <script>
+    const query = document.getElementById('appendix-query');
+    const status = document.getElementById('appendix-status');
+    if (query && status) {
+      const search = document.getElementById('appendix-search');
+      const entries = Array.from(search.closest('details').querySelectorAll('li'));
+      search.hidden = false;
+      query.addEventListener('input', () => {
+        const term = query.value.trim().toLowerCase();
+        let shown = 0;
+        for (const entry of entries) {
+          entry.hidden = !entry.textContent.toLowerCase().includes(term);
+          if (!entry.hidden) shown += 1;
+        }
+        status.textContent = term ? '找到 ' + shown + ' 条' : '';
+      });
+    }
+
+    const chapters = Array.from(document.querySelectorAll('.contents a[href^="#"]'))
+      .map(link => ({ link, section: document.getElementById(decodeURIComponent(link.hash.slice(1))) }))
+      .filter(chapter => chapter.section);
+    if (chapters.length) {
+      let scheduled = false;
+      function highlightChapter() {
+        let active = chapters[0];
+        for (const chapter of chapters) {
+          if (chapter.section.getBoundingClientRect().top <= 135) active = chapter;
+        }
+        for (const chapter of chapters) {
+          if (chapter === active) chapter.link.setAttribute('aria-current', 'location');
+          else chapter.link.removeAttribute('aria-current');
+        }
+        scheduled = false;
+      }
+      window.addEventListener('scroll', () => {
+        if (scheduled) return;
+        scheduled = true;
+        requestAnimationFrame(highlightChapter);
+      }, { passive: true });
+      highlightChapter();
+    }
+  </script>
+</body>
+</html>
