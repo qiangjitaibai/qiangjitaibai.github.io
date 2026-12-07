@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f3eb">
+  <title>AI摸鱼日报 · 2026-12-08</title>
+  <link rel="stylesheet" href="/site.css">
+  <style>
+    .daily-copy { max-width: 44rem; padding-bottom: 4rem; }
+    .daily-copy .hero { display: block; }
+    .daily-copy ol { padding-left: 1.5rem; }
+    .daily-copy li { margin: .7rem 0 1rem; }
+    .daily-copy h2 { margin-top: 1.75rem; }
+    .daily-copy p { margin: .45rem 0 .75rem; }
+    .daily-copy pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; border: 1px solid var(--rule); }
+  </style>
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+</head>
+<body>
+  <a class="skip" href="#main">跳至主要内容</a>
+  <header class="masthead wrap">
+    <a class="wordmark" href="/">首页</a>
+    <nav aria-label="站点导航"><ul><li><a href="/daily/">日刊</a></li><li><a href="/weekly/">周刊</a></li><li><a href="/about/">自我介绍</a></li></ul></nav>
+  </header>
+  <main class="wrap daily-copy" id="main">
+    <div class="hero"><h1>AI摸鱼日报</h1><p class="intro"><time datetime="2026-12-08">2026-12-08</time> · 让 Codex 和 Qoder 互相接活</p></div>
+    <section aria-labelledby="story-1"><h2 id="story-1">开源工具｜Codeg 能让 Codex 和 Qoder 互相接活</h2><p>Codeg 的文档明确列出：两边都能发起委派，也都能接活。比如让 Codex 提方案、Qoder 找反例，再由 Codex 回应；也可以反过来。接活的一方开新会话，看不到原聊天，所以得把任务和假设写清楚。它是一个主理、另一个接活，不是自动辩论到一致；项目提供自托管部署说明；云端端到端登录和协作未实测。</p><p><a href="https://docs.codeg.app/guide/multi-agent">原始来源</a></p></section>
+    <section aria-labelledby="story-2"><h2 id="story-2">工程做法｜SQLite 的 Richard Hipp 不只看源码改了几行</h2><p>在 Bruce Li 的采访里，Hipp 说，AI 提的补丁照旧过现有检查；他还会看编译后多了多少字节的机器码。值得借走的不是某个模型，而是先定一个 AI 不能拿解释糊弄过去的验收项。</p><p><a href="https://hackernoon.com/the-last-human-release-of-sqlite">原始来源</a></p></section>
+    <section aria-labelledby="story-3"><h2 id="story-3">写作实战｜林卿 LinQ 先纠正 AI 对改稿的猜测</h2><p>她把 AI 初稿和自己发出的终稿一起交回去，先让 AI 说为什么改，再纠正它猜错的理由，最后才更新写作 Skill。删一句可能是因为它没证据，不是因为你喜欢短句；不把理由说清，下次它就可能学错。</p><p><a href="https://www.woshipm.com/ai/6491042.html">原始来源</a></p></section>
+    <section aria-labelledby="story-4"><h2 id="story-4">GitHub Skill｜Vincent 让讲解视频先出 30 秒样片</h2><p>anything2explainer 用代码画讲解动画，支持中文和英文。它先让你看首段的字幕、配音和画面，再并行做后面的镜头，风格不对时不用整片重做。作者说明在 Codex 和 Claude Code 上跑过，Qoder 未确认。</p><p><a href="https://github.com/Vincentwei1021/anything2explainer">原始来源</a></p></section>
+    <section aria-labelledby="story-5"><h2 id="story-5">摸鱼｜做 AI 动画，提示词反而最后才写</h2><p>《Gods Don’t Give Gifts》的摄影和动画负责人 Alexandru Mihai 先定镜头、人物走位和表演，再交给生成工具。一个眼神看错方向，整条素材就可能弃掉。喜欢电影的话，值得看这段幕后是怎么挑镜头的。</p><p><a href="https://www.youtube.com/watch?v=Pq_jcHj6914">原始来源</a></p></section>
+    <section aria-labelledby="try"><h2 id="try">可以试：用一个跨午夜的例子检查双向协作</h2><p>拿一个不含真实数据的测试仓库：让一个 Agent 提议日期归档规则，另一个给出一条本地日期和 UTC 日期不同的测试记录，再交换主导角色。看第二个 Agent 是否收到完整前提、有无给出可验证反例，以及第一个是否据此修正。这是一个建议练习，不是项目方跑过的测试。</p></section>
+    <p><a href="/daily/">查看全部日刊</a></p>
+  </main>
+</body>
+</html>
