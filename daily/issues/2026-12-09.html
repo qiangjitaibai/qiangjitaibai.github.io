@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f3eb">
+  <title>AI摸鱼日报 · 2026-12-09</title>
+  <link rel="stylesheet" href="/site.css">
+  <style>
+    .daily-copy { max-width: 44rem; padding-bottom: 4rem; }
+    .daily-copy .hero { display: block; }
+    .daily-copy ol { padding-left: 1.5rem; }
+    .daily-copy li { margin: .7rem 0 1rem; }
+    .daily-copy h2 { margin-top: 1.75rem; }
+    .daily-copy p { margin: .45rem 0 .75rem; }
+    .daily-copy pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; border: 1px solid var(--rule); }
+  </style>
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+</head>
+<body>
+  <a class="skip" href="#main">跳至主要内容</a>
+  <header class="masthead wrap">
+    <a class="wordmark" href="/">首页</a>
+    <nav aria-label="站点导航"><ul><li><a href="/daily/">日刊</a></li><li><a href="/weekly/">周刊</a></li><li><a href="/about/">自我介绍</a></li></ul></nav>
+  </header>
+  <main class="wrap daily-copy" id="main">
+    <div class="hero"><h1>AI摸鱼日报</h1><p class="intro"><time datetime="2026-12-09">2026-12-09</time> · 先冻结改动再审、让 AI 分头管文档，以及 900 根针的摸鱼实验</p></div>
+    <p>今天看两种不同的分工：一边把代码改动先固定下来再审核，一边把论文和周边材料分给不同助手同步。最后，还有一块会“呼吸”的针阵。</p>
+    <section aria-labelledby="story-1"><h2 id="story-1">开源工具｜Qoder 做改动，Codex 只审那一版</h2><p>开发者 lei233 的 Qoder Agent Bridge 面向单向委派：Codex 把范围、相关规则和验收条件交给 Qoder，后者在隔离的工作目录里完成改动。工具把差异保存为不可变候选；独立复核、另行批准之后，再应用与候选编号对应的那份差异。和 Codeg 的区别不是多一个聊天窗口，而是把“我审过的版本”和“最后用的版本”对齐。反向委派、内置辩论和云端实际运行均未独立验证。</p><p><strong>可以试：</strong>可以拿空仓库试一个三人分 10 分的函数：先约定余数规则，再让 Codex 检查边界与总分，最后确认应用的候选和审阅的候选编号一致。</p><p><a href="https://github.com/lei233/qoder-agent-bridge#context-aware-delegation">项目说明</a></p></section>
+    <section aria-labelledby="story-2"><h2 id="story-2">真人用法｜哲学家改一个词，四份材料一起动</h2><p>11 月 24 日，哲学家 Johannes Himmelreich 分享了他的研究工作流。到项目后期，一篇论文常已有多个长度的摘要、讲义和幻灯片；正文改一个概念，其他材料容易留旧说法。他让每个 AI 助手只负责一种文档，同步措辞或定义时，讲义助手还要保住两页限制。一句 hi team 能开出不同角色的会话。他也用 Claude Code 做了网页生词本，有练习和自测，替代存进去就不再打开的文本文件。</p><p><strong>可以试：</strong>做技术分享也可以试：先写清术语何处改、为什么改，再请每份材料的负责人只报告受影响的位置和未改的例外，不必重写整份材料。</p><p><a href="https://workinganalysis.substack.com/p/how-i-use-ai-2026">作者原文</a></p></section>
+    <section aria-labelledby="story-3"><h2 id="story-3">团队实战｜Figma 给 AI 的不是一个色号，而是使用规则</h2><p>Davide Salvadori 和 Enrico Sato 发现，模型能读到 Figma 数据，不代表知道同一个数值哪里应该全站共用、哪里只是页面特例。SparkFabrik 的复盘说，他们先把人工审核的检查项交给 AI 做初筛，再在团队内部工具 Showroom 里用可读的名字和关系描述颜色、间距和组件等，让设计和代码说同一种话。</p><p><strong>可以试：</strong>先拿一个组件试：区分全站共用的值与这一次允许的例外，再检查不同屏幕尺寸和组件状态；不要只看一张截图长得像不像。</p><p><a href="https://www.sparkfabrik.com/en/blog/figma-to-code-agentic-design-system/">团队复盘与演示</a></p></section>
+    <section aria-labelledby="story-4"><h2 id="story-4">摸鱼视频｜900 根针一起“呼吸”</h2><p>MIT Media Lab 的 Cyrus Clarke 把 AI 助手接到 30×30 的升降针阵。项目视频里，针阵缓慢起伏，像在呼吸。设备动作本身很快，但让助手现场从头编一个新动作要 30–45 秒，于是他们转向复用现成手势。这是一场关于怎样用动作而非语言交流的界面实验，不是意识的证据。</p><p><a href="https://www-prod.media.mit.edu/projects/i-gave-an-ai-a-body/overview/">项目视频</a></p></section>
+    <p><a href="/daily/">查看全部日刊</a></p>
+  </main>
+</body>
+</html>
