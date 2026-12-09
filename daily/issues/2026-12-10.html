@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f3eb">
+  <title>AI摸鱼日报 · 2026-12-10</title>
+  <link rel="stylesheet" href="/site.css">
+  <style>
+    .daily-copy { max-width: 44rem; padding-bottom: 4rem; }
+    .daily-copy .hero { display: block; }
+    .daily-copy ol { padding-left: 1.5rem; }
+    .daily-copy li { margin: .7rem 0 1rem; }
+    .daily-copy h2 { margin-top: 1.75rem; }
+    .daily-copy p { margin: .45rem 0 .75rem; }
+    .daily-copy pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; border: 1px solid var(--rule); }
+  </style>
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+</head>
+<body>
+  <a class="skip" href="#main">跳至主要内容</a>
+  <header class="masthead wrap">
+    <a class="wordmark" href="/">羟基太白</a>
+    <nav aria-label="站点导航"><ul><li><a href="/daily/">日刊</a></li><li><a href="/weekly/">周刊</a></li><li><a href="/about/">自我介绍</a></li></ul></nav>
+  </header>
+  <main class="wrap daily-copy" id="main">
+    <div class="hero"><h1>AI摸鱼日报 · 12 月 10 日</h1><p class="intro"><time datetime="2026-12-10">2026-12-10</time> · 让两个 Agent 读同一版 Skill，以及三则好玩的做法</p></div>
+    <p>今天最值得试的事：先确认两个 AI 看的是同一版规则，再比较它们的判断。</p>
+    <section aria-labelledby="skills"><h2 id="skills">Greg Herlein：Skill 改一次，不用到处补</h2>
+      <p>Greg Herlein 同时试用好几个编程 Agent。工具各有自己的 Skill 文件夹；如果他把同一份 Go 测试规则复制五份，修完一份，剩下的就可能悄悄用旧规则。于是他在 Git 里维护原版，用自己写的开源工具 <code>sm</code> 把指定的 Skill 映射到各工具要读的目录。版本历史留在 Git，需要时还能只让某个任务看到指定的几项 Skill。原文顶部已注明配置格式后来有变，不宜照抄旧配置。</p>
+      <p><strong>五分钟试一下：</strong>不必安装 <code>sm</code>。在测试仓库里写一份小审查清单，给它加一条能观察到的新要求，例如「空列表也要有测试」。开两个新会话，明确让两个 Agent 读取同一个文件、同一个提交，再各审同一份改动。先看两边能不能指出新规则，再看它们找到的反例。这个做法是在排查规则是否一致，不是测试 Skill 自动发现或互相派活；未独立验证 Codex、Qoder 的自动识别。</p>
+      <p><a href="https://blog.herlein.com/post/my-skills-live-in-git/">Greg 的实战笔记（12 月 4 日）</a> · <a href="https://github.com/gherlein/sm">工具仓库</a></p>
+    </section>
+    <section aria-labelledby="captions"><h2 id="captions">Simon Willison：实时字幕能先出现，也能改口</h2>
+      <p>Simon Willison 用 Claude Code 给 Cohere 的转写模型做了个网页。模型本身不支持实时转写，他的应用就用短停顿当时机：先转写已有的音频，每次又听到一截，就把这段连起来重新转写，最长到 20 秒。后半句补足上下文时，界面会修正前面猜错的词。代价是反复识别，而且刚显示的字并非定稿。比起让用户等到整段结束，这个设计把「尽快看到」和「最终校准」拆开了。</p>
+      <p><a href="https://simonwillison.net/2026/Dec/7/transcribe-2/">Simon 的原文（12 月 7 日）</a> · <a href="https://www.youtube.com/watch?v=Zru_YHvgCFM">看字幕如何改口</a></p>
+    </section>
+    <section aria-labelledby="noodles"><h2 id="noodles">翔宇：猫拉面的戏，面条比猫更容易穿帮</h2>
+      <p>翔宇做 AI 动画时发现，光把主角定下来还不够：已经揉好的面，在下一镜可能又变回面粉。他给面准备了九个状态，从上一版只改一道工序，再把当前那张图交给这段镜头。道具、角色和场景分别用参考图，是他用来减少穿帮的做法，不是保证每次都连贯。最值得看的是他把九张图排成一页；先看图，就能发现工序有没有跳错。</p>
+      <p><a href="https://xiangyugongzuoliu.com/43-ai-director-higgsfield/">翔宇的视频与道具状态图（10 月 28 日）</a></p>
+    </section>
+    <section aria-labelledby="terrain"><h2 id="terrain">摸鱼入口：Alexander Chen 把老地图立起来</h2>
+      <p>Alexander Chen 用 Gemini 做了 Paper Terrain，把不同时期的地图贴到由实测高程做成的立体地形上。打开康科德，切换地图版本，可以把同一片地形和不同年代的标记对着看。地形与地图来自美国地质调查局公开资料，不是模型画出来的；仓库另附一份为新地点找资料和生成地图的 Agent Skill，文档展示的是 Gemini 的接法。</p>
+      <p><a href="https://alexanderchen.github.io/paper-terrain/?place=concord-ma">直接看康科德</a> · <a href="https://github.com/alexanderchen/paper-terrain">项目及 Skill</a></p>
+    </section>
+    <p><a href="/daily/">返回日刊归档</a></p>
+  </main>
+</body>
+</html>
