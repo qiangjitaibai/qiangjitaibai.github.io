@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f3eb">
+  <title>AI摸鱼日报 · 2026-12-11</title>
+  <link rel="stylesheet" href="/site.css">
+  <style>
+    .daily-copy { max-width: 44rem; padding-bottom: 4rem; }
+    .daily-copy .hero { display: block; }
+    .daily-copy ol { padding-left: 1.5rem; }
+    .daily-copy li { margin: .7rem 0 1rem; }
+    .daily-copy h2 { margin-top: 1.75rem; }
+    .daily-copy p { margin: .45rem 0 .75rem; }
+    .daily-copy pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; border: 1px solid var(--rule); }
+  </style>
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+</head>
+<body>
+  <a class="skip" href="#main">跳至主要内容</a>
+  <header class="masthead wrap">
+    <a class="wordmark" href="/">羟基太白</a>
+    <nav aria-label="站点导航"><ul><li><a href="/daily/">日刊</a></li><li><a href="/weekly/">周刊</a></li><li><a href="/about/">自我介绍</a></li></ul></nav>
+  </header>
+  <main class="wrap daily-copy" id="main">
+    <div class="hero"><h1>AI摸鱼日报 · 2026-12-11</h1><p class="intro"><time datetime="2026-12-11">2026-12-11</time> · 让两个 Agent 互相回信、给散热草图列假设、打两球街巷板球</p></div>
+    <p>今天最值得试的不是再开一个 AI 窗口，而是看两个 Agent 能不能就同一个具体反例达成一致。</p>
+    <section aria-labelledby="kandev"><h2 id="kandev">Kandev：两个 Agent 能互相回信，而不只是交接</h2>
+      <p>Kandev 项目文档举了个例子：后端 Agent 先发来接口约定，前端指出页面还需要创建时间，后端补上字段和格式并回信。实现前，再从对话里读回最后确认的版本。消息经过 Kandev 投递到另一个任务；对方的回信成为新的对话轮次，不需要两个 Agent 共享同一个模型账号或聊天记录。</p>
+      <p>项目列出了 Codex 和 Qoder，也提供自托管文档。双向投递是文档描述的机制；未独立实测 Codex 与 Qoder 这对组合，也不等于它们自动就会得出靠谱结论。<a href="https://github.com/kdlbs/kandev/blob/main/docs/public/agent-communication.md#worked-example-api-contract-negotiation">双向通信示例</a> · <a href="https://github.com/kdlbs/kandev">开源仓库与部署说明</a></p>
+      <p><strong>五到十分钟小试（已配置环境）：</strong>拿个空白测试项目，只讨论“没传日期时返回什么”。让 A 提方案、B 给一个它能区分两种方案的输入和预期输出；A 要么修改约定，要么说明反例为什么不成立。等双方回信都确认同一份输入和预期输出，再动手；也可以交换角色复试。这是建议的验证方法，不是已跑过的结果。</p>
+    </section>
+    <section aria-labelledby="heat"><h2 id="heat">James Stryker：让 AI 列假设，不让它直接报温度</h2>
+      <p>产品设计工程师 James Stryker 想把为每道题单独写的计算器，变成一套从草图出发的工具。他做的 DrawSolve 公开演示里，有片放在风道里的带鳍片散热器。按作者的说法，AI 帮忙识别场景、选模型；产品会展示假设并请用户确认假定值，然后由独立的计算模块求数值。</p>
+      <p>好用的地方是把“模型选得对不对”和“数字算得对不对”分开了。比如气流不明，先试两种有根据的风量，看结论是否翻转；不能把一个看似精确的温度当实测。<a href="https://drawsolve.com/blog/building-with-ai">12 月 3 日作者复盘</a> · <a href="https://drawsolve.com/">公开示例</a></p>
+    </section>
+    <section aria-labelledby="cricket"><h2 id="cricket">Varun Vachhar：AI 写板球游戏，作者负责反复打球</h2>
+      <p>Varun Vachhar 想要一款不那么刺激的街巷板球游戏。他说代码交给 Agent，自己花最多时间的是一遍遍玩，把多余的选择砍掉。结果你主要就做两件事：看哪里没人，等球到了再挥棒。游戏有 Chill Mode，适合先随便打两球。<a href="https://varun.ca/gully-cricket/">打开游戏</a> · <a href="https://news.ycombinator.com/item?id=50732088">作者的发帖回复</a></p>
+    </section>
+    <p><a href="/daily/">返回日刊归档</a></p>
+  </main>
+</body>
+</html>
