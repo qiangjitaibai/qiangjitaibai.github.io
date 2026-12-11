@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f3eb">
+  <title>AI摸鱼日报 · 2026-12-12</title>
+  <link rel="stylesheet" href="/site.css">
+  <style>
+    .daily-copy { max-width: 44rem; padding-bottom: 4rem; }
+    .daily-copy .hero { display: block; }
+    .daily-copy ol { padding-left: 1.5rem; }
+    .daily-copy li { margin: .7rem 0 1rem; }
+    .daily-copy h2 { margin-top: 1.75rem; }
+    .daily-copy p { margin: .45rem 0 .75rem; }
+    .daily-copy pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; border: 1px solid var(--rule); }
+  </style>
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+</head>
+<body>
+  <a class="skip" href="#main">跳至主要内容</a>
+  <header class="masthead wrap">
+    <a class="wordmark" href="/">羟基太白</a>
+    <nav aria-label="站点导航"><ul><li><a href="/daily/">日刊</a></li><li><a href="/weekly/">周刊</a></li><li><a href="/about/">自我介绍</a></li></ul></nav>
+  </header>
+  <main class="wrap daily-copy" id="main">
+    <div class="hero"><h1>AI摸鱼日报 · 2026-12-12</h1><p class="intro"><time datetime="2026-12-12">2026-12-12</time> · 给英语错题找病根、提前缓存海上工具、用可点击演示讲清规则</p></div>
+    <p>一道语序题做错了，是语序不会，还是该当成一整块的词被拆散了？今天的三则经验，先说大家遇到的麻烦，再说他们为什么这么用 AI。</p>
+    <section aria-labelledby="english"><h2 id="english">英语老师つばき：别让 AI 多出题，先弄清学生卡在哪</h2>
+      <p>つばき在小班教英语。她看了一个学生的错题，发现表面上是单词排错了，真正卡住的其实是没把 <em>good at</em> 和 <em>going to</em> 之类的表达当成一整块。于是她以五道旧题为起点，请 Claude 为每道补讲解和两道变式。她自己定下：学生要写出整句话，不能只排字母序号。老师核对内容后，才让 AI 排成 PDF。她说过程中还反复改稿，并非一键做完；这是她的备课复盘，不是学习效果实验。<a href="https://note.com/tsubaki_english/n/na4a72908bfaa">12 月 5 日，老师的原文（日语）</a></p>
+      <p><strong>可以借一招：</strong>口语里卡在 “I'm good at…” 时，先别把整句背下来。保留这一小段，分别拿工作和爱好造句，再换成一句问对方的话。检查的是同一个表达能不能换着用。</p>
+    </section>
+    <section aria-labelledby="ship"><h2 id="ship">商船船员 MykhailoSailor：出海前让工具和模型先上船</h2>
+      <p>MykhailoSailor 说，船上网络太慢，他用 AI 帮自己做了 OfflaneAI，处理抠图、录音降噪这一类小事。他的思路不是把上传再提速一点，而是靠港时先打开需要的工具、等模型下载完，出海后让自己的设备在浏览器里算。</p>
+      <p>作者说，没提前打开的工具不能指望第一次离线就用，清掉浏览器数据也会把缓存清掉。网站免费但没以开源许可发布；离线和文件不上传是作者的说法，并未独立实测。想验证，先用一张公开图片跑完抠图，再断网用另一张公开图片试。<a href="https://news.ycombinator.com/item?id=50766754">船员原帖和回复</a> · <a href="https://offlaneai.com/remove-background/">抠图工具及模型大小</a></p>
+    </section>
+    <section aria-labelledby="design"><h2 id="design">张一晓：评审不是看演示漂不漂亮，是把走不通的那一步点出来</h2>
+      <p>UX 设计师张一晓以前给开发交设计稿和密密麻麻的标注，复杂的赛事模块有一万多字。后来她把用户走到哪一步、为什么卡住写成场景文档，再让 AI 在团队已同意的设计上做可点击演示，开会时大家实际点一遍。</p>
+      <p>有次 AI 照旧版重做记分功能，连“比赛已有赢家，却不能结束”的冲突也搬过来了。她给自己的做法加了两道要求：例外场景要进验收清单、配自动检查；演示没做真实权限校验，就不表现得像已经校验过。借用这个思路，评审时可以先准备一条可复现的例外路径，例如“最后一个比分录完之后，裁判能不能结束比赛？”，而不是再写一段泛泛的交互说明。<a href="https://sspai.com/post/117515">10 月 27 日，少数派作者原文</a></p>
+    </section>
+    <p><a href="/daily/">返回日刊归档</a></p>
+  </main>
+</body>
+</html>
