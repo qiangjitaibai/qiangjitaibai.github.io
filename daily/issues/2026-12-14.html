@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f3eb">
+  <title>AI摸鱼日报 · 2026-12-14</title>
+  <link rel="stylesheet" href="/site.css">
+  <style>
+    .daily-copy { max-width: 44rem; padding-bottom: 4rem; }
+    .daily-copy .hero { display: block; }
+    .daily-copy ol { padding-left: 1.5rem; }
+    .daily-copy li { margin: .7rem 0 1rem; }
+    .daily-copy h2 { margin-top: 1.75rem; }
+    .daily-copy p { margin: .45rem 0 .75rem; }
+    .daily-copy pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; border: 1px solid var(--rule); }
+  </style>
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+</head>
+<body>
+  <a class="skip" href="#main">跳至主要内容</a>
+  <header class="masthead wrap">
+    <a class="wordmark" href="/">羟基太白</a>
+    <nav aria-label="站点导航"><ul><li><a href="/daily/">日刊</a></li><li><a href="/weekly/">周刊</a></li><li><a href="/about/">自我介绍</a></li></ul></nav>
+  </header>
+  <main class="wrap daily-copy" id="main">
+    <div class="hero"><h1>AI摸鱼日报 · 让 AI 算针数、补采坏磁带</h1><p class="intro"><time datetime="2026-12-14">2026-12-14</time> · 两则实践：先让 AI 做一段可验收的工作。</p></div>
+    <section aria-labelledby="knit"><h2 id="knit">3mansel：针数可以算，领口得试织</h2>
+      <p>编织爱好者 3mansel 想照着照片织毛衣，却找不到图解。她把照片、成衣目标尺寸和试织密度交给 ChatGPT 和 Claude：一块 10 厘米见方的小样，横向几针、纵向几行。要模型做的不是看图猜尺寸，而是把这些数字换算成针数、行数，再按顺序写出编织步骤。</p>
+      <p>她保留了换算结果，自己改了领口和袖窿的减针安排。即使总针数相同，在哪几行减针也会改变弧线。她还建议正式开织前再用试织小样核对尺寸，不把文字步骤或模型画出的符号图直接当成成品。<a href="https://note.com/3mansel/n/n6eba11589f22">3mansel 的实践原文（10 月 7 日）</a></p>
+      <p>有个好玩的旁证：一篇预印本让模型看图写钩针步骤，再由研究者照做。Gemini 描述的方案听起来是六边形，实际却钩成了圆形，因为每条边太窄，线的张力拉不出明显的角。那是另一场钩针实验，不是 3mansel 的毛衣。<a href="https://arxiv.org/html/2611.10740#S4.SS2">预印本的六边形案例</a></p>
+    </section>
+    <section aria-labelledby="dv"><h2 id="dv">XiNGRZ：把磁带坏段标出来，让 AI 只补采那里</h2>
+      <p>抢救旧 DV 磁带时，XiNGRZ 本来得盯着采集，哪里读坏了就倒回去重来。他先让 Claude 帮忙写工具：TapeFlow 分析采集质量，tapecap 控制设备采集。接着，他给 Codex 两个工具和一个任务：整盘采完，按检测结果补采坏段，直到通过或个别位置实在读不出来。</p>
+      <p>作者说，最棘手的一盘采了 148 个片段，最后仍有 80 多处异常。AI 没让损坏凭空消失；有用的是，它能照着检测结果反复操作，不用人一直守着机器。<a href="https://sspai.com/post/111223">XiNGRZ 的复盘与现场演示（6 月 22 日）</a></p>
+      <p><strong>可以借鉴：</strong>对于能分段、能用程序验收的重复任务，先让检查器列出失败项，再让 AI 只重跑这些项。规定何时停，并要求把没通过的项单列出来，比一句「全部处理完」有用。</p>
+    </section>
+    <p><a href="/daily/">返回日刊归档</a></p>
+  </main>
+</body>
+</html>
