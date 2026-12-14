@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f3eb">
+  <title>AI摸鱼日报 · 2026-12-15</title>
+  <link rel="stylesheet" href="/site.css">
+  <style>
+    .daily-copy { max-width: 44rem; padding-bottom: 4rem; }
+    .daily-copy .hero { display: block; }
+    .daily-copy ol { padding-left: 1.5rem; }
+    .daily-copy li { margin: .7rem 0 1rem; }
+    .daily-copy h2 { margin-top: 1.75rem; }
+    .daily-copy p { margin: .45rem 0 .75rem; }
+    .daily-copy pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; border: 1px solid var(--rule); }
+  </style>
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+</head>
+<body>
+  <a class="skip" href="#main">跳至主要内容</a>
+  <header class="masthead wrap">
+    <a class="wordmark" href="/">羟基太白</a>
+    <nav aria-label="站点导航"><ul><li><a href="/daily/">日刊</a></li><li><a href="/weekly/">周刊</a></li><li><a href="/about/">自我介绍</a></li></ul></nav>
+  </header>
+  <main class="wrap daily-copy" id="main">
+    <div class="hero"><h1>AI摸鱼日报 · 先在照片里放几个假的</h1><p class="intro"><time datetime="2026-12-15">2026-12-15</time> · 在望远镜照片里种假目标、把校车放进绘本、给视频说明去掉脑补</p></div>
+    <section aria-labelledby="sky"><h2 id="sky">Nolan Koblischke：先放几个假目标，再去找真的</h2>
+      <p>天文博士生 Koblischke 想在拥挤的银河星野里找会移动的暗目标。他给 Claude 公开望远镜档案和一篇搜索方法论文。模型写程序，把不同时间拍的图像沿候选轨迹对齐叠加，让微弱目标显出来。残留星光也可能碰巧叠出亮点，因此它先在真实图像里放入已知的假目标，试验用哪种办法去除星光仍能找回目标。</p>
+      <p>找到候选之后，团队去一张没有参与原始轨道拟合的 Subaru 影像里查预测位置，确实看到了目标。另一支独立搜索的团队也找到了同一天体，论文中称它为 TESS TNO-2。它是矮行星候选，不是第九行星；模型怎么做的来自 Koblischke 在 Anthropic 发表的自述。<a href="https://www.anthropic.com/research/new-dwarf-planet-hidden-in-public-data">当事人复盘（12 月 8 日）</a> · <a href="https://arxiv.org/abs/2611.18452">并行搜索论文</a></p>
+      <p><strong>可借鉴的做法：</strong>拿公开样例验收 AI 调试工具时，先放一个答案已知的功能偏差，看看它是否返回正确的信号和周期；然后换一份事先留出的波形复核，而不是让它在原材料里反复论证自己没错。</p>
+    </section>
+    <section aria-labelledby="bus"><h2 id="bus">らいおん：让孩子先在绘本里走一遍上学路</h2>
+      <p>作者发现，只说「别担心」并没有告诉孩子，上车后会发生什么。他把幼儿园官网、校服图和校车图交给 NotebookLM，让它排成从出门到放学的 15 页绘本。书里的车是孩子第二天真的会见到的车，最后也有家人来接。按他的记录，孩子后来会主动要读。不能据此断定绘本是唯一原因；值得借鉴的是用熟悉的物件讲清陌生的流程。<a href="https://note.com/drlion/n/n8f8818ebd1ca">作者原文（12 月 9 日）</a></p>
+    </section>
+    <section aria-labelledby="clip"><h2 id="clip">Vanja Petreski：给视频写说明，不让 AI 猜关系</h2>
+      <p>Petreski 把不到十秒的家庭录像抽成 19 张无声画面，让三款 Claude 模型用不同问法重复回答。他拿自己知道的情况逐项检查。同一组画面，问发生了什么，模型描述拥抱；问两人是什么关系，它就容易把动作写成情绪故事。加上标注猜测的要求后，较大的两款模型在这组问题里仍有 4/6 次把解读放到了观察栏。这是一段视频的实验，不是通用错误率。用 AI 给视频做索引时，动作写进画面描述，人物关系用可靠的外部资料补。<a href="https://vanja.io/what-claude-sees/">作者的实验和对照表</a></p>
+    </section>
+    <p><a href="/daily/">返回日刊归档</a></p>
+  </main>
+</body>
+</html>
