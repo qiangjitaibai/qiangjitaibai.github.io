@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f3eb">
+  <title>AI摸鱼日报 · 2026-12-16</title>
+  <link rel="stylesheet" href="/site.css">
+  <style>
+    .daily-copy { max-width: 44rem; padding-bottom: 4rem; }
+    .daily-copy .hero { display: block; }
+    .daily-copy ol { padding-left: 1.5rem; }
+    .daily-copy li { margin: .7rem 0 1rem; }
+    .daily-copy h2 { margin-top: 1.75rem; }
+    .daily-copy p { margin: .45rem 0 .75rem; }
+    .daily-copy pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; border: 1px solid var(--rule); }
+  </style>
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+</head>
+<body>
+  <a class="skip" href="#main">跳至主要内容</a>
+  <header class="masthead wrap">
+    <a class="wordmark" href="/">羟基太白</a>
+    <nav aria-label="站点导航"><ul><li><a href="/daily/">日刊</a></li><li><a href="/weekly/">周刊</a></li><li><a href="/about/">自我介绍</a></li></ul></nav>
+  </header>
+  <main class="wrap daily-copy" id="main">
+<div class="hero"><h1>AI摸鱼日报 · 断言全绿，为什么还漏错？</h1><p class="intro"><time datetime="2026-12-16">2026-12-16</time> · 给 AI 写的断言出一道盲题、用 Codex 扫缩微胶片、给纸片仙女查穿墙</p></div>
+<section aria-labelledby="spi"><h2 id="spi">Ramesh Krishnamurthy 等：给 AI 写的断言出一道盲题</h2>
+<p>爱丁堡大学的 Ramesh Krishnamurthy、Danial Chitnis 和 Themis Prodromakis 让大模型根据规格起草 SPI 控制器的形式验证断言。原本的设计通过了检查，但团队做了个带错的副本：本该返回 <code>0x05</code> 的状态寄存器，故意让它返回 <code>0x85</code>。多出来的是第 7 位中断标志。AI 写的断言只看低四位，所以还是通过。</p>
+<p>团队把断言改成检查整个字节，又加了传输必须完成的时限，并放开分频设置。最初一组有效故障从抓到 12/18 提高到 16/18。但用没参与这几轮修改的另一组故障再测，只抓到 6/17。沿着这些漏网的例子查，研究者还发现公开 RTL 的三档分频和规格对不上，用仿真确认了差异。这是论文作者报告的结果，不是我们对某个 AI 工具的独立实测。<a href="https://arxiv.org/html/2612.18509#S5">论文第 V 节（12 月 11 日）</a></p>
+<p><strong>怎么借鉴：</strong>用同一个公开模块比较 AI 写的断言或自检 testbench。先把一处已知的功能错误留到验收时再拿出来：正常版要过，错误版要在对应的信号或周期报错。否则，无论生成的测试看起来多完整，都还没证明检查到了那条规格。</p></section>
+<section aria-labelledby="film"><h2 id="film">Mark Humphries：让 Codex 操作缩微胶片扫描仪</h2>
+<p>历史学家 Mark Humphries 有一卷机器自带模式不擅长处理的胶片：页与页之间的暗带不够清楚时，机器可能错过一帧。他装好胶片、打开 ScanPro 软件，把逐帧截图交给 Codex：要看得到纸张四边，图像要清楚，还要按档案内容存放。Codex 用界面控制扫描仪试进退、调焦，发现疑似漏拍时倒回去补拍，并把学会的操作写成 Skill。</p>
+<p>亮点在最后：高速倒带前，Codex 提醒作者先抬起压片玻璃。原文的两段现场视频可以看到它如何走片、调图；整卷完整性和成本是作者自己的报告，未独立复核。可借鉴的是先把「拍好一帧」的标准说清楚，也明确机器操作在哪一步要交还给人。<a href="https://generativehistory.substack.com/p/ai-can-operate-microfilm-scanners">作者复盘和现场视频（12 月 12 日）</a></p></section>
+<section aria-labelledby="paper"><h2 id="paper">Sven Vanoirbeek：圣诞仙女可以飞，但不能穿墙</h2>
+<p>Sven Vanoirbeek 用 Claude Code 和 Shikhar 的 Papercraft Skill 做了一部两分钟的纸模圣诞动画。第一版只说要有冬日氛围、故事和音乐，结果漂亮却草率。第二版改成有明确情节的短片，并约定几条可检查的规则：仙女不能穿墙、人物不能互相重叠、每个关键情节截成一帧也看得懂。</p>
+<p>Claude 做了整片碰撞检查，又把各镜头截下来对照参考；作者复盘说，有些看起来像穿模的地方实际是透视问题。碰撞可以交给程序查，故事是否讲清楚仍要看成片。<a href="https://www.vanoirbeek.com/en/blog/papercraft-claude-christmas-film">成片和作者复盘</a> · <a href="https://github.com/xikhar/papercraft">Papercraft 开源仓库</a></p></section>
+<p><a href="/daily/">返回日刊归档</a></p>
+  </main>
+</body>
+</html>
