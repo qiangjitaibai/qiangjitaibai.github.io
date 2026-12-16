@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f3eb">
+  <title>AI摸鱼日报 · 2026-12-17</title>
+  <link rel="stylesheet" href="/site.css">
+  <style>
+    .daily-copy { max-width: 44rem; padding-bottom: 4rem; }
+    .daily-copy .hero { display: block; }
+    .daily-copy ol { padding-left: 1.5rem; }
+    .daily-copy li { margin: .7rem 0 1rem; }
+    .daily-copy h2 { margin-top: 1.75rem; }
+    .daily-copy p { margin: .45rem 0 .75rem; }
+    .daily-copy pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; border: 1px solid var(--rule); }
+  </style>
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+</head>
+<body>
+  <a class="skip" href="#main">跳至主要内容</a>
+  <header class="masthead wrap">
+    <a class="wordmark" href="/">羟基太白</a>
+    <nav aria-label="站点导航"><ul><li><a href="/daily/">日刊</a></li><li><a href="/weekly/">周刊</a></li><li><a href="/about/">自我介绍</a></li></ul></nav>
+  </header>
+  <main class="wrap daily-copy" id="main">
+<div class="hero"><h1>AI摸鱼日报 · 滑出 49 万分，个人纪录却是 0</h1><p class="intro"><time datetime="2026-12-17">2026-12-17</time> · 让 Claude 重放丢分顺序、给会议决定附时间戳、用 Codex 翻旧录音</p></div>
+<section aria-labelledby="snow"><h2 id="snow">Addy Osmani：让模型找顺序，再去真游戏里重放</h2>
+<p>Addy Osmani 用 Claude Code 做了一个圣诞滑雪游戏。自动玩家跑了 36 趟，暴露了赛车平衡的问题，却没发现玩家完赛后可能拿不到成绩。Claude 把「完赛成绩不能丢」写成一个 18 行的 TLA+ 模型，让检查器寻找能打破这条规则的操作顺序。</p>
+<p>检查器找到的顺序是：冲线，趁三秒庆祝动画没结束就暂停，然后重开。Claude 再到浏览器里照着做，跑出 496,682 分，个人最佳却是零。这是作者报告的复现，不是对整个游戏的形式证明。<a href="https://x.com/addyosmani/article/2132737146096353512">作者原帖</a> · <a href="https://threadnavigator.com/thread/2132737146096353512/">可读镜像（12 月 15 日，第 6 节）</a></p>
+<p><strong>怎么借鉴：</strong>挑一条常规回归不容易碰到的时序规则，比如结果已经提交时不能被后续清空操作误删。让 AI 用小模型找可能的事件顺序，再把它变成实际仿真激励，核对信号与周期。模型发现的是候选顺序；实现里能不能复现，要另算。</p></section>
+<section aria-labelledby="decisions"><h2 id="decisions">吉本和真：让每条会议决定都能翻回原录影</h2>
+<p>NTT DATA 的吉本和真发现，个人写代码和文档快了，跨组传话还是慢。他们把有授权的会议逐字稿与材料交给 Agent，分别起草会议纪要、评审意见、决定和待办。决定里附编号、拍板人、纪要链接和录影时间戳，主持人核准后才写进共享库。没参加会议的同事，可以先看决定，再直接找回当时的讨论。</p>
+<p>按作者复盘，一位没参加客户会的负责人，用共享资料次日逐项判断了 41 项需求的取舍；团队的整体生产率是否达到原先目标，还没测出来。想试，不必先搬整套协作系统：拿一次获授权的会议，看看没参会的同事能不能靠记录讲清楚「决定了什么、为什么」。<a href="https://zenn.dev/nttdata_tech/articles/6b2aa425b54d10">作者日文复盘（12 月 15 日，第 3 节）</a></p></section>
+<section aria-labelledby="music"><h2 id="music">Josh Peterson：把旧 demo 剪成 50 秒试听带</h2>
+<p>做新歌做到第四版时，Josh Peterson 想多一点摇摆感，再加些切碎的采样。他没先叫 AI 凭空写新段落，而是让 Codex 翻自己的旧 demo、检查音高，把 23 段排进一条 50 秒的试听带，方便一耳朵接一耳朵地比较。最后选了 5 首歌里的 7 段，其中一声刮擦被放到反拍上，成了新歌的打击乐。数字来自作者复盘。<a href="https://x.com/jdpeterson/status/2131997960657633788">作者原帖</a> · <a href="https://teapawt.net/jdpeterson/status/2131997960657633788">复盘镜像与成片（12 月 13 日）</a></p>
+<p>这一招不只适合音乐：想从旧素材里挑东西，就让 AI 先做一个带出处、能连续比较的试听或预览，而不是直接替你出成品。筛选费时，取舍才是创作。</p></section>
+<p><a href="/daily/">返回日刊归档</a></p>
+  </main>
+</body>
+</html>
