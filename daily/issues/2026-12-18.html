@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f3eb">
+  <title>AI摸鱼日报 · 2026-12-18</title>
+  <link rel="stylesheet" href="/site.css">
+  <style>
+    .daily-copy { max-width: 44rem; padding-bottom: 4rem; }
+    .daily-copy .hero { display: block; }
+    .daily-copy ol { padding-left: 1.5rem; }
+    .daily-copy li { margin: .7rem 0 1rem; }
+    .daily-copy h2 { margin-top: 1.75rem; }
+    .daily-copy p { margin: .45rem 0 .75rem; }
+    .daily-copy pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; border: 1px solid var(--rule); }
+  </style>
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+</head>
+<body>
+  <a class="skip" href="#main">跳至主要内容</a>
+  <header class="masthead wrap">
+    <a class="wordmark" href="/">羟基太白</a>
+    <nav aria-label="站点导航"><ul><li><a href="/daily/">日刊</a></li><li><a href="/weekly/">周刊</a></li><li><a href="/about/">自我介绍</a></li></ul></nav>
+  </header>
+  <main class="wrap daily-copy" id="main">
+<div class="hero"><h1>AI摸鱼日报 · 搜不到莎士比亚，就别只搜莎士比亚</h1><p class="intro"><time datetime="2026-12-18">2026-12-18</time> · 让 AI 找古档案里的误读、检查评测答案漏标、核对月度复盘到底读了什么</p></div>
+<section aria-labelledby="archive"><h2 id="archive">Benjamin Breen：别让正确拼法把你挡在门外</h2>
+<p>历史学家 Benjamin Breen 想找年轻莎士比亚的法庭记录。他在 Glyph Machina 的手稿识别文本里搜 Shakespeare，找到的却是莎士比亚父亲的材料。旧式笔迹难读，机器认出来的名字也可能变形。于是他让 Claude Fable 批量试可能的旧拼法与识别错误，再用程序把大量文本缩成能人工翻看的候选。原文提到的 Thakespere、Scakespere 是机器认出的字样，不是法庭确认的拼法。</p>
+<p>线索指向 1593 年的一份诉讼记录。同案还有 Richard Burbage、Samuel Crosse，给了他判断是否为同一人的额外证据。Folger 的专家释读将名字读作 Shakespere；档案能说明他被起诉，不等于法院判他欠钱，也看不出是否付款。</p>
+<p><strong>怎么借鉴：</strong>翻扫描版手册、旧规范或归档日志时，先让 AI 列旧叫法、拼写变化和可能的识别错误。要求每个命中带页码或行号，再用相邻字段确认是不是同一个对象。搜索放宽，验收反而要更严。</p>
+<p><a href="https://resobscura.substack.com/p/finding-shakespeare-in-a-haystack">作者复盘（12 月 16 日）</a> · <a href="https://shakespearedocumented.folger.edu/resource/document/shakespeare-burbage-cross-shaa-and-others-each-sued-40">Folger 档案与专家释读</a> · <a href="https://www.kcl.ac.uk/news/shakespeares-early-financial-troubles-revealed-in-newly-discovered-court-records">King’s College London 对两起发现的说明</a></p></section>
+<section aria-labelledby="eval"><h2 id="eval">Paul Iusztin：有些扣分该扣在答案上</h2>
+<p>Paul Iusztin 想让编程 Agent 改进文章搜索。他给 Agent 一份规格和 6 篇示例；另用 8 篇让外部程序给每轮改动打分，最后留 8 篇只做验收。这样可以一轮轮改，但不会把最后的考题也拿来调代码。</p>
+<p>他回头看扣分样本时发现，程序识别出了一个合理的术语「unified memory」，参考答案却没标它。这次只评搜索与提取，不评最后的回答写得好不好。<strong>怎么借鉴：</strong>成绩有分歧时，先挑几条人工判一遍，分清是程序误报、答案漏标，还是判分规则让人误解。不要为了涨分把正确结果删了。<a href="https://www.decodingai.com/p/build-durable-secure-long-running-agents">作者实验</a> · <a href="https://www.louisbouchard.ai/paul-iusztin-ai-workflow/">近期访谈与文字稿</a></p></section>
+<section aria-labelledby="monthly"><h2 id="monthly">小胡小胡0009：让月报先交一份材料清单</h2>
+<p>每到月底，小胡小胡0009 要翻周复盘、年度目标和番茄钟记录。他把查找规则写给 Claude Code，让它生成可重复执行的 Skill，用脚本找笔记和拉统计，模型最终写成月报。第一版脚本把月份近似算成四周，作者发现会找错周记，亲自修了逻辑。他后来拿两个月的材料试跑；格式和收集流程能跑通，但有些初稿仍像把周记叠在一起。</p>
+<p><strong>怎么借鉴：</strong>把「列出实际读取文件和缺失项」放在写作前，把「本月改变了哪个决定」放在写作后。前者防漏读，后者防止复盘退化成拼接。<a href="https://sspai.com/post/104689">少数派作者原文（2025 年 12 月 18 日）</a></p></section>
+<p><a href="/daily/">返回日刊归档</a></p>
+  </main>
+</body>
+</html>
