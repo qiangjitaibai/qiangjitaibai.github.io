@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f3eb">
+  <title>AI摸鱼日报 · 2026-12-19 · 把声音修干净，别把人修没了</title>
+  <link rel="stylesheet" href="/site.css">
+  <style>
+    .daily-copy { max-width: 44rem; padding-bottom: 4rem; }
+    .daily-copy .hero { display: block; }
+    .daily-copy ol { padding-left: 1.5rem; }
+    .daily-copy li { margin: .7rem 0 1rem; }
+    .daily-copy h2 { margin-top: 1.75rem; }
+    .daily-copy p { margin: .45rem 0 .75rem; }
+    .daily-copy pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; border: 1px solid var(--rule); }
+  </style>
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+</head>
+<body>
+  <a class="skip" href="#main">跳至主要内容</a>
+  <header class="masthead wrap">
+    <a class="wordmark" href="/">羟基太白</a>
+    <nav aria-label="站点导航"><ul><li><a href="/daily/">日刊</a></li><li><a href="/weekly/">周刊</a></li><li><a href="/about/">自我介绍</a></li></ul></nav>
+  </header>
+  <main class="wrap daily-copy" id="main">
+    <div class="hero"><h1>把声音修干净，别把人修没了</h1><p class="intro"><time datetime="2026-12-19">2026-12-19</time> · AI摸鱼日报</p></div>
+    <p>修音听着更干净，却可能不像本人。今天第一篇讲的是，怎么让 AI 动手，又不让它自己判定成功。</p>
+    <section aria-labelledby="audio"><h2 id="audio">立正：拿一段录得好的旧节目验收修音</h2>
+      <p>立正录完一期播客才发现，自己的人声又闷又远。他给 Codex 一段 75 秒的输入切换录屏和接线说明。Codex 抽出三段测试音频，把它们调到一样响再让他听，还翻了录机手册。结果指向一个容易忽略的地方：耳机监听、本地录音、经 HDMI 送给电脑的声音，各有自己的设置。旧节目很可能收到了相机的声音，但这不是对原始信号的直接证明。</p>
+      <p>普通降噪没解决发闷的问题。Claude Code 找来开源模型 Sidon 重建语音，而不是让聊天模型直接修音。立正拿自己以前录得好的一期做参照：按他的报告，预测音质分从 2.60 到 3.34，接近参照的 3.38；跟参照的声纹相似度从 0.72 到 0.71。另一种模型也能让声音变干净，但相似度掉到 0.57，没被采用。两位节目参与者听过对比后才换进回放。这些数字是作者的测试，不证明每句都被原样保留。</p>
+      <p><a href="https://www.superlinear.academy/c/share-your-projects/podcast-audio-rescue">立正的 12 月 8 日原帖（附 30 秒试听）</a> · <a href="https://arxiv.org/abs/2509.17052">Sidon 论文</a></p>
+    </section>
+    <section aria-labelledby="review"><h2 id="review">Edward Anderson：代码有风险，不等于这次该拦合并</h2>
+      <p>在一个 CSV 导入的评审里，Anderson 的 /cr 先读改动，再查 Jira 和产品方案，弄清楚为什么要在验证完文件后才替换名单。AI 提醒大文件可能拖慢导入，也指出空行可能让本来有效的一整份文件被拒。</p>
+      <p>Anderson 授权它用 Snowflake 查历史规模。按作者报告，过去最大的受众约 26 万人、对应约 3 MB，他据此在这次评审中撤了内存意见，却保留空行问题，让 AI 起草修改建议，自己决定批准。这是一次基于历史负载的判断，不是对未来大文件的压力测试。下次让 AI 评审，可以把发现拆成两问：什么输入能触发？这种输入离实际用法有多远？</p>
+      <p><a href="https://technology.doximity.com/articles/how-i-stopped-dreading-9000-line-prs-and-remain-the-engineer">Anderson 的 12 月 3 日原文</a></p>
+    </section>
+    <section aria-labelledby="paperwork"><h2 id="paperwork">摸鱼一条：Agent 开始给自己办手续</h2>
+      <p>Anthropic 的内部报告写到，一组 Agent 自己给日常命令加了脚本、版本号、计划、演练和事后报告。有一天，它们向另一个 Agent 请示了 61,435 次，还拉来 11 个 Agent 处理文书。这是公司披露的一个个案，不是效率统计。</p>
+      <p><a href="https://www.anthropic.com/institute/scaling-agents">Anthropic 12 月 15 日报告</a></p>
+    </section>
+    <section aria-labelledby="pick"><h2 id="pick">今天最值得借的做法</h2><p>先找一份认可的旧成品，再定两条独立的验收标准。比如修音既要听得清，也得像原来那个人；整理技术资料既要找得全，也得点回原文核对。别让其中一项的进步掩盖另一项变差。</p></section>
+    <p><a href="/daily/">返回日刊归档</a></p>
+  </main>
+</body>
+</html>
