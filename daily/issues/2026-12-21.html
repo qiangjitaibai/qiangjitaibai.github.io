@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f3eb">
+  <title>AI摸鱼日报 · 2026-12-21 · 给 AI 写的 testbench 留一道逐拍题</title>
+  <link rel="stylesheet" href="/site.css">
+  <style>
+    .daily-copy { max-width: 44rem; padding-bottom: 4rem; }
+    .daily-copy .hero { display: block; }
+    .daily-copy ol { padding-left: 1.5rem; }
+    .daily-copy li { margin: .7rem 0 1rem; }
+    .daily-copy h2 { margin-top: 1.75rem; }
+    .daily-copy p { margin: .45rem 0 .75rem; }
+    .daily-copy pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; border: 1px solid var(--rule); }
+  </style>
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+</head>
+<body>
+  <a class="skip" href="#main">跳至主要内容</a>
+  <header class="masthead wrap">
+    <a class="wordmark" href="/">羟基太白</a>
+    <nav aria-label="站点导航"><ul><li><a href="/daily/">日刊</a></li><li><a href="/weekly/">周刊</a></li><li><a href="/about/">自我介绍</a></li></ul></nav>
+  </header>
+  <main class="wrap daily-copy" id="main">
+    <div class="hero"><h1>给 AI 写的 testbench 留一道逐拍题</h1><p class="intro">AI摸鱼日报 · <time datetime="2026-12-21">2026-12-21</time></p></div>
+    <p>今天先看一个处理器验证里的细节：这一拍刚腾出位置，下一对指令能不能马上进来？再看摄影师怎么让 AI 整理照片，以及一张从厨房书架长出来的地图。</p>
+    <section aria-labelledby="dv"><h2 id="dv">别只看回归变绿，先看出错的那一拍还在不在</h2>
+      <p>Jiaru Qian 等人在 DVBench 中把规格交给 AI，让它编写参考模型和 UVM 验证环境。指令缓冲区的输出对不上，AI 找最早的不一致，再离线重放接口波形。关键是分开沿前和沿后：当前一对在这个沿退出，不能把退出后的空位反过来当成同一个沿装入待处理指令的依据。按这个顺序修正参考模型后，作者报告最终审核了 1,673 个采样周期，79,091 次字段检查没有不一致。</p>
+      <p>另一例是取指目标队列。同样的配置在复位后的分支误预测激励上反复碰壁，最后关闭了这段激励，回归变绿。但作者按另一组输入独立评估冻结的参考模型，24,561 个比较点仍有 1,888 处不同。这是两个不同任务，考的是验证环境，不是 AI 修好了 RTL，也不是工具排名。</p>
+      <p><strong>可以试：</strong>在 AI 写 testbench 之前，人工留一条逐拍激励不交给它。验收时先确认目标条件真的命中，再逐拍对比输出。比如让退出和排队同时存在，检查新一对究竟在哪个沿装入。</p>
+      <p><a href="https://arxiv.org/html/2611.25066v2#S5.SS6">DVBench 预印本 v2 · 两段调试轨迹</a></p>
+    </section>
+    <section aria-labelledby="photo"><h2 id="photo">先审一张词表，再让 Claude 给照片贴标签</h2>
+      <p>摄影师 Glyn Dewis 在 Lightroom 里搜不到想找的照片。他先让 Claude 看一小批照片，列出可重复用的关键词，不改原文件。审过词表后才让 Claude 用 ExifTool 写入关键词。第一批是 33 张 RAW 加 2 张 TIFF；他回到 Lightroom 重跑原来的搜索，找到了照片，并说原有编辑还在。</p>
+      <p>更值得借鉴的是第二批：他开新对话仍用同一张词表，先看哪些标签可复用、哪些需要添。这样可以避免同一个主题被拆成两个近义词，后来搜的时候只捞到一半。作者试的是小批素材，不是整个图库的准确率。想试的话，先在副本上生成独立清单，挑一张已知照片做检索验收，不必一开始就写入元数据。</p>
+      <p><a href="https://glyndewis.com/blog/keyword-lightroom-library-claude-ai">Glyn 的完整过程</a> · <a href="https://www.youtube.com/watch?v=B3SwqSM6ZGA&amp;t=535s">视频：回到 Lightroom 检索</a></p>
+    </section>
+    <section aria-labelledby="cook"><h2 id="cook">摸鱼一条：地图归 Claude，厨房归作者</h2>
+      <p>Cookbook Map 的作者几年前就在 QGIS 里给收藏的食谱书画了地图，做成网站却一直搁着。后来 Claude 写了大部分网站代码，也帮他们把笔记整理成介绍；书是作者自己选的，菜是自己做的，照片也是自己拍的。地图会区分「书架上已有」和「还想买」，用 Goodreads 分数时也另作标注。</p>
+      <p>有意思的是顺着地图回厨房：作者用借来的 Ozoz Sokoh 食谱，做了熟大蕉炸丸子，还把过程拍了下来。这比「AI 做了一张地图」更值得点进去看看。</p>
+      <p><a href="https://cookbookmap.com/about/">作者自述</a> · <a href="https://cookbookmap.com/blog/what-we-cooked-dec-17/">炸大蕉丸子实做</a></p>
+    </section>
+    <p><a href="/daily/">返回日刊归档</a></p>
+  </main>
+</body>
+</html>
