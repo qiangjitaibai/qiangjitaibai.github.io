@@ -1,0 +1,909 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f3eb">
+  <meta name="description" content="relSpatz 怎样识别浮点错误，SEED 怎样用地址低位改进预取。跟进 RVV 宽整数转 BF16 的修复，新增 The Batch 第 384 期中文编译。">
+  <title>处理器架构与矢量设计周刊 · 第 006 期</title>
+  <style>
+:root {
+  color-scheme: light;
+  --paper: #f5f3eb;
+  --ink: #1f2a23;
+  --muted: #515c50;
+  --accent: #315841;
+  --rule: #cdd0c2;
+  --rule-soft: #dcdfd2;
+  --wash: #ecefe4;
+  --surface: #faf8f1;
+  --title-font: "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", SimSun, serif;
+  --text-font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --mono-font: "IBM Plex Mono", SFMono-Regular, ui-monospace, monospace;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 1rem/1.7 var(--text-font);
+}
+
+a { color: var(--accent); text-underline-offset: .25em; }
+a:hover { text-decoration-thickness: .11em; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+[hidden] { display: none !important; }
+
+.wrap { width: min(69rem, calc(100% - clamp(2.5rem, 10vw, 9.5rem))); margin-inline: auto; }
+.skip {
+  position: absolute;
+  inset: .75rem auto auto .75rem;
+  z-index: 3;
+  padding: .5rem 1rem;
+  background: var(--paper);
+  transform: translateY(-200%);
+}
+.skip:focus { transform: none; }
+
+.masthead {
+  min-height: clamp(4rem, 7vw, 5.5rem);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem 1rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.wordmark, .masthead nav a { display: inline-flex; align-items: center; min-height: 44px; }
+.wordmark { gap: .6rem; color: var(--ink); font-size: 1.1rem; font-weight: 750; text-decoration: none; white-space: nowrap; }
+.wordmark::before { content: ""; flex: none; width: .68rem; height: .68rem; background: var(--accent); }
+.masthead nav a { gap: .5em; color: var(--muted); font-size: .9rem; text-decoration-color: transparent; }
+.wordmark:hover, .masthead nav a:hover { color: var(--accent); text-decoration: underline; }
+
+.issue-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(17rem, .43fr);
+  align-items: end;
+  gap: 1.25rem clamp(1.5rem, 7vw, 6.25rem);
+  padding-block: clamp(2.25rem, 5.2vw, 4.65rem) clamp(1.75rem, 4vw, 3.1rem);
+  border-bottom: 1px solid var(--rule);
+}
+
+.issue-heading h1, .archive-heading h1 {
+  margin: 0;
+  font: 700 clamp(2.25rem, 5vw, 4.35rem)/1.13 var(--title-font);
+  letter-spacing: -.035em;
+}
+
+.issue-heading h1 span { display: block; }
+.issue-meta { padding-top: .82rem; border-top: 1px solid var(--accent); font-variant-numeric: tabular-nums; }
+.issue-label { margin: 0 0 .45rem; color: var(--accent); font-size: .91rem; font-weight: 680; }
+.window { color: var(--muted); font-size: .9rem; line-height: 1.62; }
+.window p { margin: 0; }
+.window .coverage { margin: .12rem 0; color: var(--ink); }
+.window time { white-space: nowrap; }
+
+.layout, .archive main > section {
+  display: grid;
+  grid-template-columns: minmax(10rem, .27fr) minmax(0, 1fr);
+  gap: 1rem clamp(1.4rem, 5vw, 4rem);
+  align-items: start;
+}
+.layout { padding-block: clamp(1.6rem, 4vw, 3.25rem) clamp(2.5rem, 7vw, 6rem); }
+
+.contents { position: sticky; top: 1.25rem; align-self: start; }
+.contents p { margin: 0 0 .48rem; color: var(--muted); font-size: .86rem; font-weight: 650; }
+.contents ul { margin: 0; padding: 0; border-left: 1px solid var(--rule); list-style: none; }
+.contents a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: .4rem .65rem .4rem .95rem;
+  border-left: 2px solid transparent;
+  margin-left: -1px;
+  color: var(--muted);
+  font-size: .94rem;
+  line-height: 1.35;
+  text-decoration: none;
+}
+.contents a:hover, .contents a[aria-current] { background: var(--wash); color: var(--accent); }
+.contents a[aria-current] { border-color: var(--accent); font-weight: 650; }
+
+.article {
+  min-width: 0;
+  margin: 0;
+  font-size: 1.063rem;
+  line-height: 1.84;
+  overflow-wrap: anywhere;
+}
+.article h2 {
+  margin: clamp(2.7rem, 7vw, 5rem) 0 1.3rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--rule);
+  font: 700 clamp(1.8rem, 3.1vw, 2.5rem)/1.28 var(--title-font);
+  letter-spacing: -.02em;
+  scroll-margin-top: 1.3rem;
+}
+.article h2:first-child { margin-top: 0; padding-top: 0; border: 0; }
+.article h3 {
+  margin: 2rem 0 .5rem;
+  padding-top: 1.3rem;
+  border-top: 1px solid var(--rule-soft);
+  font: 680 clamp(1.3rem, 2.15vw, 1.67rem)/1.44 var(--text-font);
+  text-wrap: pretty;
+}
+.article h2 + h3 { margin-top: 0; padding-top: 0; border: 0; }
+.article h4 { margin: 1.25rem 0 .4rem; color: var(--accent); font-size: 1.06rem; }
+.article p { max-width: 46rem; margin: .65rem 0 1.05rem; }
+.article h3 + p:not(.entry-text) { color: var(--muted); font-size: .94rem; line-height: 1.7; }
+.article h3 + p > em:only-child { font-style: normal; }
+.article strong { color: var(--ink); }
+.article .entry-label { color: var(--accent); font-size: .95em; font-weight: 750; white-space: nowrap; }
+.article .reuse-note { padding: .68rem .95rem; border-left: 2px solid #759078; background: var(--wash); }
+.article li + li { margin-top: .52rem; }
+.article ul { padding-inline-start: 1.35rem; }
+.article blockquote {
+  max-width: 46rem;
+  margin: 1rem 0;
+  padding: .55rem .95rem;
+  border-left: 2px solid #759078;
+  color: var(--muted);
+}
+.article blockquote p { margin: .15rem 0; }
+code { padding: .08em .23em; background: var(--wash); color: var(--accent); font: .9em var(--mono-font); }
+
+.article details {
+  margin: .8rem 0 1.35rem;
+  border-block: 1px solid var(--rule);
+  background: var(--surface);
+}
+.article details[open] { padding: 0 .85rem .8rem; }
+.article summary {
+  min-height: 44px;
+  padding: .55rem .85rem;
+  color: var(--accent);
+  font-size: .94rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.article summary:hover { background: var(--wash); }
+.article details[open] > summary { margin: 0 -.85rem .75rem; border-bottom: 1px solid var(--rule); }
+.article details > p:last-child { margin-bottom: 0; }
+#appendix-search { margin-block: .85rem .45rem; }
+#appendix-search label { font-size: .94rem; }
+#appendix-search input {
+  display: block;
+  width: min(100%, 22rem);
+  min-height: 44px;
+  margin-top: .18rem;
+  padding: .35rem .6rem;
+  border: 1px solid #7c8c78;
+  border-radius: .24rem;
+  background: white;
+  color: var(--ink);
+  font: inherit;
+}
+#appendix-status { margin: .2rem 0 0; color: var(--muted); font-size: .875rem; }
+
+.table-hint { display: none; }
+.table-scroll { max-width: 100%; margin: .8rem 0 1.3rem; overflow-x: auto; border: 1px solid var(--rule); }
+table { width: 100%; min-width: 33rem; border-collapse: collapse; font-size: .93rem; line-height: 1.6; font-variant-numeric: tabular-nums; }
+.table-scroll.compact table { min-width: 19rem; }
+th, td { padding: .55rem .65rem; border-bottom: 1px solid var(--rule-soft); text-align: left; }
+th { background: var(--wash); color: var(--accent); font-weight: 700; }
+tbody tr:nth-child(even) { background: #f5f5ec; }
+tr:last-child td { border-bottom: none; }
+
+.figure-pair, .litmus-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; }
+.figure-pair { margin: 1rem 0 1.4rem; }
+.source-figure { min-width: 0; margin: 0; padding: .65rem; border: 1px solid var(--rule); background: var(--surface); }
+.source-figure > p, .source-figure figcaption p { margin: 0; }
+.source-figure figcaption { margin: .65rem .15rem .12rem; color: var(--muted); font-size: .9rem; line-height: 1.65; }
+.open-figure { display: block; background: white; }
+.open-figure:hover { outline: 1px solid var(--accent); }
+.source-figure img { display: block; width: 100%; height: auto; }
+.chart-figure { max-width: 41rem; margin: .9rem 0 1.35rem; }
+
+.litmus-figure { margin: 1.1rem 0 1.4rem; padding: .7rem .85rem; scroll-margin-top: 1rem; }
+.litmus-panel { min-width: 0; table-layout: fixed; }
+.litmus-panel caption { padding: .4rem .15rem; color: var(--ink); text-align: left; font-weight: 740; }
+.litmus-panel th, .litmus-panel td { padding: .48rem .58rem; }
+.litmus-panel th.arm { background: #e3edf4; color: #284b63; }
+.litmus-panel th.tso { background: #f3ead9; color: #5a4324; }
+.litmus-panel code { padding: 0; background: transparent; color: var(--ink); white-space: nowrap; }
+.litmus-outcome { background: var(--wash); }
+.litmus-figure figcaption { margin-top: .7rem; padding-top: .65rem; border-top: 1px solid var(--rule); }
+
+.footer .wrap {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .25rem 1.5rem;
+  padding-block: .8rem 1.55rem;
+  border-top: 1px solid var(--rule);
+  color: var(--muted);
+  font-size: .9rem;
+}
+.footer a { display: inline-flex; align-items: center; min-height: 44px; }
+
+.archive main { padding-bottom: clamp(3rem, 8vw, 6rem); }
+.archive-heading { padding-block: clamp(2.4rem, 7.6vw, 6.6rem) clamp(1.9rem, 5.5vw, 4.75rem); }
+.archive-heading p { margin: .85rem 0 0; color: var(--muted); }
+.archive main > section { padding-block: clamp(1.6rem, 4vw, 3rem); border-top: 1px solid var(--rule); }
+.archive h2 { margin: 0; font: 700 1.45rem/1.4 var(--title-font); }
+.archive h3 { color: var(--muted); margin: 1.15rem 0 .2rem; font-size: 1rem; }
+.archive h3:first-child { margin-top: 0; }
+.archive .edition { margin: 0; font: 700 clamp(1.35rem, 3vw, 2.1rem)/1.35 var(--title-font); }
+.archive time { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.archive .edition time { color: inherit; }
+.archive .summary { max-width: 40rem; color: var(--muted); margin: .72rem 0 0; }
+.archive .read {
+  display: inline-flex;
+  align-items: center;
+  gap: .6em;
+  min-height: 44px;
+  margin-top: .95rem;
+  padding: .45rem .88rem;
+  border-radius: .24rem;
+  background: var(--accent);
+  color: white;
+  font-weight: 650;
+  text-decoration: none;
+}
+.archive .read:hover { background: #244431; }
+.archive .read:active { background: #1d3527; }
+.archive .issue-list { margin: 0; padding: 0; list-style: none; }
+.archive .issue-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .15rem 1rem;
+  min-height: 44px;
+  border-bottom: 1px solid var(--rule-soft);
+}
+.archive .issue-list a { display: inline-flex; align-items: center; min-height: 44px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-enter] { animation: appear 420ms ease-out both; }
+  .contents a, .archive .read { transition: background-color 150ms ease, color 150ms ease; }
+  @keyframes appear {
+    from { opacity: .76; transform: translateY(5px); }
+    to { opacity: 1; transform: none; }
+  }
+}
+
+@media (max-width: 51rem) {
+  .layout { display: block; }
+  .contents { position: static; margin-bottom: 1.65rem; padding-bottom: .7rem; border-bottom: 1px solid var(--rule); }
+  .contents ul { display: flex; flex-wrap: wrap; gap: 0 .32rem; border-left: 0; }
+  .contents a { margin-left: 0; padding-inline: .5rem; }
+}
+
+@media (max-width: 42rem) {
+  .issue-heading { grid-template-columns: 1fr; gap: 1.15rem; }
+  .issue-heading h1, .archive-heading h1 { font-size: clamp(2.2rem, 8.7vw, 3.55rem); }
+  .issue-meta { padding-top: .66rem; border-color: var(--rule); }
+  .issue-label { margin-bottom: .2rem; }
+  .article { font-size: 1rem; line-height: 1.8; }
+  .contents ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .contents a { font-size: .84rem; }
+  .figure-pair, .litmus-pair { grid-template-columns: minmax(0, 1fr); }
+  .table-hint:not(.compact) { display: block; margin: .65rem 0 .2rem; color: var(--muted); font-size: .84rem; }
+  .table-scroll { margin-top: .2rem; }
+  .archive main > section { grid-template-columns: 1fr; gap: .65rem; }
+}
+
+@media (max-width: 23rem) {
+  .wordmark { font-size: 1rem; }
+  .contents ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .table-hint.compact { display: block; margin: .65rem 0 .2rem; color: var(--muted); font-size: .84rem; }
+  .litmus-figure { padding-inline: .52rem; }
+  .litmus-panel th, .litmus-panel td { padding-inline: .4rem; }
+}
+
+@media print {
+  :root { --paper: white; --ink: black; --muted: #333; }
+  .skip, .masthead, .contents, .footer, #appendix-search, .table-hint { display: none; }
+  .wrap { width: 100%; }
+  .issue-heading, .layout { display: block; padding-block: .5rem 1rem; }
+  .issue-heading h1 span { display: inline; }
+  .issue-meta { margin-top: .6rem; }
+  h2, h3, caption, summary { break-after: avoid; }
+  figure, tr { break-inside: avoid; }
+  .table-scroll { overflow: visible; }
+  table, .table-scroll.compact table { min-width: 0; }
+}
+
+/* 目录和长文 */
+.contents {max-height:calc(100vh - 2.5rem);overflow-y:auto}
+.contents ul + ul {margin-top:.7rem}
+.contents .entry-links a {font-size:.85rem}
+.article h3,.article h4 {scroll-margin-top:1.25rem;text-wrap:pretty}
+.article p {max-width:43rem}
+.article pre {max-width:100%;overflow:auto;background:var(--wash);padding:.8rem}
+.article pre code {padding:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.article h3[data-level]::before {content:attr(data-level);display:block;font:600 .86rem/1.5 var(--text-font);letter-spacing:.06em;color:var(--accent);margin-bottom:.4rem}
+.article h3[data-level="短讯"] {font-size:1.15rem;margin-top:1.3rem;padding-top:.9rem}
+.article h3 .permalink {font-weight:400;text-decoration:none;color:var(--muted);font-size:.78em;padding-inline:.5rem}
+.article .meta {font-size:.93rem;line-height:1.68;color:var(--muted)}
+.article .open-figure img {object-fit:contain;margin:auto}
+.flow {margin:1.2rem 0 1.6rem;padding:1.15rem;background:var(--surface);border-block:1px solid var(--rule)}
+.flow figcaption {font-weight:650;color:var(--accent)}
+.steps {display:flex;gap:1.5rem;flex-wrap:wrap;margin:.85rem 0}
+.steps button {position:relative;flex:1;min-width:6rem;font:inherit;color:var(--accent);background:transparent;border:1px solid var(--accent);border-radius:.22rem;min-height:44px;cursor:pointer}
+.steps button[aria-pressed=true]{color:white;background:var(--accent)}
+.steps button+button:before {content:'→';position:absolute;top:50%;left:-1.3rem;transform:translateY(-50%);color:var(--accent)}
+.flow p {margin:0}
+@media(max-width:51rem){.contents{max-height:none;overflow:visible}}
+@media(max-width:31rem){
+ .contents ul{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .contents a {min-height:2.45rem;padding-inline:.32rem}
+ .contents .entry-links li:last-child:nth-child(odd) {grid-column:1 / -1}
+ .steps {display:grid;grid-template-columns:1fr;gap:1.5rem}
+ .steps button+button:before{content:'↓';top:-.85rem;left:50%}
+ .table-scroll.compact th,.table-scroll.compact td{font-size:.85rem;padding-inline:.45rem}
+ .table-scroll.compact table {min-width:min(19rem,100%)}
+}
+
+
+  </style>
+<meta name="vector-weekly-issue" content="006">
+<meta name="vector-weekly-date" content="2026-12-20">
+<meta name="vector-weekly-summary" content="relSpatz 怎样识别浮点错误，SEED 怎样用地址低位改进预取。跟进 RVV 宽整数转 BF16 的修复，新增 The Batch 第 384 期中文编译。">
+<meta name="vector-weekly-markdown-sha256" content="13ae41512b7383c51ddf4ccf55047c670d089233da19526754131a5ef4ae596c">
+</head>
+<body>
+  <a class="skip" href="#article">跳至正文</a>
+  <header>
+    <div class="wrap masthead">
+      <a class="wordmark" href="/">羟基太白</a>
+      <nav aria-label="站点导航"><a href="/weekly/">周刊知识库 <span aria-hidden="true">↗</span></a></nav>
+    </div>
+    <div class="wrap issue-heading" data-enter>
+      <h1><span>处理器架构与</span><span>矢量设计周刊</span></h1>
+      <div class="issue-meta">
+        <p class="issue-label">第 006 期 · 2026 年 12 月 20 日</p>
+        <div class="window"><p>覆盖窗口 · 北京时间（Asia/Shanghai）</p><p class="coverage"><time datetime="2026-12-13T14:00:00+08:00">2026-12-13 14:00</time><br>至 <time datetime="2026-12-20T14:00:00+08:00">2026-12-20 14:00</time></p><p>起点计入本期，终点计入下期。</p></div>
+      </div>
+    </div>
+  </header>
+  <main class="wrap layout">
+    <nav class="contents" aria-label="本期目录">
+      <p>本期目录</p>
+      <ul>
+<li><a href="#vector">矢量与矩阵</a></li>
+<li><a href="#cpu">通用处理器架构</a></li>
+<li><a href="#open">开源项目与规范</a></li>
+<li><a href="#patents">专利</a></li>
+<li><a href="#ai">AI 工程实践</a></li>
+<li><a href="#appendix">线索附录</a></li>
+<li><a href="#vendor">厂商公开动态</a></li>
+<li><a href="#the-batch">The Batch · 吴恩达 AI 周报中文编译</a></li>
+</ul>
+<ul class="entry-links">
+<li><a href="#relspatz">relSpatz 的容错边界</a></li>
+<li><a href="#cute-scale">CUTE 比例因子的存放</a></li>
+<li><a href="#xs-prefetch">香山双块预取异常</a></li>
+<li><a href="#rvv-bf16">RVV 宽整数转 BF16</a></li>
+<li><a href="#ime-tfold">IME 的 TFOLD 拼写</a></li>
+<li><a href="#sifive-fold">SiFive 的两阶段归约</a></li>
+<li><a href="#seed">SEED 如何改预取器</a></li>
+<li><a href="#batch-384-qwen">Qwen4 的查找表</a></li>
+</ul>
+
+    </nav>
+    <article class="article" id="article" tabindex="-1">
+      <h2 id="vector">矢量与矩阵</h2>
+
+<h3 id="relspatz" data-level="深读" data-index='{"level":"深读","topics":["矢量与 SIMD","异常与恢复","浮点与精度"],"projects":["relSpatz","Spatz","RISC-V"],"meta":2,"institutions":["University of Bologna","ETH Zürich"],"year":2026,"venue":"arXiv","aliases":["2612.23366"],"paper":true}'>relSpatz 用 BF16 检查 FP32，哪些错误会触发重算</h3>
+<p class="meta"><a href="https://arxiv.org/abs/2612.23366v1">relSpatz: A Low-Cost End-to-End Fault-Tolerant RISC-V Vector Cluster for AI in Space</a> · 面向空间 AI 的低成本端到端容错 RISC-V 矢量簇 · arXiv:2612.23366v1，12 月 16 日列入预印本公告。<a href="https://arxiv.org/html/2612.23366v1">全文</a> · <a href="https://github.com/pulp-platform/spatz/tree/relSpatz">作者给出的 RTL 分支</a></p>
+<p class="meta">博洛尼亚大学 DEI 的 Maoyuan Cai、Amirhossein Kiamarzi、Davide Rossi、Angelo Garofalo，苏黎世联邦理工学院 IIS 的 Danilo Cammarata，以及同时署名两所机构的 Luca Benini。</p>
+<p>给矢量簇加容错逻辑，浮点乘加器可以考虑配一套精度较低的检查器，访存通路却得一路保住地址、数据和握手信号。两处的差别在于，低位尾数偏一点，推理应用有时能接受。写请求多发一次，或者写到了邻行，即使每个数据位都正确，也已经改错了状态。</p>
+<p>先看一个便于手算的例子。主通路用 FP32 算 1.001953125 × 1 − 1，精确结果是 1/512。假定检查器把输入就近舍入到 BF16，在 1 附近它能分辨的间隔是 1/128。第一个数会变成 1，检查器算出零。整套电路没有遇到粒子翻转，两边结果的相对偏差已经达到 100%。</p>
+<p>若给每个浮点单元配一个相同的副本，两边在同样的舍入模式下都能算出 1/512。换成低精度副本以后，连把主结果再转回 BF16 也解决不了这个例子，因为 1/512 本身就能精确表示。信息在乘法开始前已经丢掉了。这就是读<a href="https://arxiv.org/html/2612.23366v1#S3.F3">图 3、图 4</a>时要找的那条例外路径。</p>
+<h4>创新点与实现细节</h4>
+<p>普通加法、乘法和融合乘加中，FP32 配 BF16，FP16 配 E5M2 格式的 FP8。两组都保留指数位数，缩短有效数。主结果先映射到检查器的格式，再看两者隔了几个可表示数。论文给出的容差分别为 4 个 BF16 ULP 和 2 个 FP8 ULP。这里的单位取自较粗的一侧，若按 FP32 的最低有效位理解，会严重高估检错能力。</p>
+<p>一旦输入可能导致相消，或遇到次正规输入，硬件改用操作数的指数约束结果范围。对 a × b + c，先把 a、b 的无偏指数相加，取这个和与 c 的指数中较大者，再加 2。前例中三个指数均为 0，因而得到的上界指数是 2。这个上界给乘积规格化和加法进位留出空间，却不能告诉我们正确结果应当接近 1/512 还是零。</p>
+<p>一个很小的正确结果即使被扰动到相对误差很大，量级仍可能落在允许范围内。检查器能拦下的是明显超出输入所容许量级的偏差。把容差收紧到逐位相等，会把正常的量化差异也送去恢复。论文把有选择地换回精确重执行留给后续研究。</p>
+<p>半精度短点积还要处理两个乘积和一个累加数。主单元做 FP16 乘法和 FP32 累加，旁路检查用 FP8 乘法和 BF16 累加。此时取两个乘积各自的指数和，再与累加数指数一起取最大值，再加 3。乘法和累加都降了精度，后面读误差分布时要把它单独拿出来看。</p>
+<p>有些操作没有这样的容差。原生 BF16、FP8 加乘可以直接复用这套窄单元逐位比较。浮点分类、符号注入、比较和最值选择走共享的全精度副本，格式转换也保留一套完整转换单元。两条流水线还要对齐指令标签和握手，否则前后两条恰好得到相同数值的指令即使错配，也可能通过数值检查。</p>
+<h4>一次局部写为什么多了一次读</h4>
+<p>接着沿<a href="https://arxiv.org/html/2612.23366v1#S3.F2">图 2 的存储通路</a>走一遍。矢量功能单元产生数据后，按 32 位字计算 Hsiao 单错纠正、双错检测码。数据进入矢量寄存器堆，经过矢量访存单元和互连，抵达由多个存储体组成的紧耦合数据存储器（TCDM），沿途可以保留同一个码字。只有要解释或改动内容的地方才需要把它拆开。</p>
+<pre><code class="language-flow">改一个字节时校验位怎样更新 · 依据论文图 2 和第 III-A 节作纸面推演
+读旧字 | 假设目标字的四个字节依次为 10、20、30、40，先取回整个受保护的字。
+合并 | 解码后把第二个字节改为 99，另外三个字节保留。新字节本身没有足够的信息生成整字校验位。
+写回 | 为 10、99、30、40 重新编码，写回数据和对应校验位。整字覆盖可以省去这次读旧值。
+</code></pre>
+<p>数据有校验位，地址也要保护。仲裁和路由会解释甚至改写控制字段，所以要在这些边界重新生成保护码。握手信号窄，作者在两端采用三模冗余，让三份信号分别穿过互连，到接收端再多数表决。若过早把三份压回一根线，后半段发生翻转时，接收端就失去了用另外两份恢复原值的机会。</p>
+<p>控制流另有处理。Snitch 标量核有三个副本，指令缓存的数据和标签用奇偶校验。校验失败就压住响应，从主存重新填充该行。队列指针一类控制状态也要表决。各处无法本地消除的错误汇入故障监视器，由机器级中断把控制权交给软件。</p>
+<h4>先看互连，再看全簇</h4>
+<p><a href="https://arxiv.org/html/2612.23366v1#S4.T4">表 IV</a>刻意拿掉计算，让矢量加载和存储反复访问所有存储体。作者向互连触发器、寄存器堆和存储单元注入单周期翻转。只保护各个部件的 Spatz_CW 有 6.33% 的注入被本地纠正，仍有 0.06% 留下未检出的错误数据。relSpatz 的本地纠正率只有 0.38%，另有 99.62% 被屏蔽，这轮没有观察到错误数据。</p>
+<p>若只比较「纠正了多少次」，前一种方案似乎更好。分母其实是各设计里所有被抽中的故障。新增保护电路会改变可注入的位置，故障也可能在影响可见状态前就被屏蔽。这里最值得看的数是仍然到达输出端的错误，论文把差异归因于各自保护的部件之间还留有空隙。</p>
+<p>再看<a href="https://arxiv.org/html/2612.23366v1#S4.F5">图 5 的浮点专项实验</a>。横向比较相同计算内核，分别读需要软件恢复的比例和漏过检查的数值误差。精确副本没有漏出错误数据，却有 26.24% 至 91.90% 的注入需要恢复。低精度检查把这个区间降到 7.80% 至 41.20%。留下的错误中，FP32 FFT 的均方根误差为 0.535，FP16 短点积达到 4.30。不同负载的数值尺度也不同，不能用这个比值直接预测网络准确率。</p>
+<p><a href="https://arxiv.org/html/2612.23366v1#S4.F7">图 7 的全簇数据</a>来自超过 166 万次 RTL 故障注入。作者用 Synopsys VC Z01X 模拟触发器或 SRAM 的单粒子翻转。每轮按 99% 置信水平、最坏统计误差约 ±0.1 个百分点设计。下表把损坏数据和作者认定的危险结果分列。</p>
+<div class="table-scroll compact" role="region" tabindex="0" aria-label="表格 1"><table>
+<thead>
+<tr>
+<th>全簇配置</th>
+<th style="text-align:right">控制流异常或停滞</th>
+<th style="text-align:right">未检出的错误数据</th>
+<th style="text-align:right">按论文定义计为危险</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>无保护 Spatz_BL</td>
+<td style="text-align:right">0.37%</td>
+<td style="text-align:right">10.62%</td>
+<td style="text-align:right">10.99%</td>
+</tr>
+<tr>
+<td>分部件保护 Spatz_CW</td>
+<td style="text-align:right">0.01%</td>
+<td style="text-align:right">0.14%</td>
+<td style="text-align:right">0.15%</td>
+</tr>
+<tr>
+<td>relSpatz</td>
+<td style="text-align:right">0.01%</td>
+<td style="text-align:right">0.13%</td>
+<td style="text-align:right">0.01%</td>
+</tr>
+</tbody>
+</table>
+</div><p>表里最容易误读的是最后一列。前两行把所有错误数据都计入危险结果。最后一行允许 FP32 相对误差不超过 1/16，FP16 不超过 1/2，BF16 和 FP8 仍要求逐位一致。该轮 relSpatz 的残余错误都落在容差内。若业务把任何偏差都算失败，把前两列数值相加就得到 0.14%，与分部件保护的 0.15% 很接近。这个差值小于作者给出的最坏统计误差界，不能据此排出可靠性高低。</p>
+<h4>面积省在哪里，恢复要等多久</h4>
+<p><a href="https://arxiv.org/html/2612.23366v1#S4.T2">表 II 和表 III</a>把取舍落到了实现上。三版在 GF 12LPP、SS 角、0.72 V、125 ℃ 下做布局布线。无保护、分部件保护、relSpatz 分别占 0.39、0.62、0.52 平方毫米，最高频率为 952、886、876 MHz。基线八个浮点单元占总面积的 39%，单个浮点单元的保护面积从 8,378 降到 3,029 平方微米。整簇相对分部件方案省了 16.1%，限制频率的逻辑仍在标量核表决和取指路径上。</p>
+<p>以 FP16 矩阵乘为例，两套保护方案分别达到 26.0 和 25.7 GFLOP/s，功耗从 276 降到 189 mW。作者用执行周期和各自布线后的最高频率折算吞吐，功耗依据工作负载开关活动在 TT 角、0.8 V 下估算。无保护版仍有 28.4 GFLOP/s、126 mW。因此 relSpatz 比分部件保护省了 87 mW，比无保护版仍多用 63 mW。</p>
+<p>论文报告，检测到故障后，处理程序在 337 拍内到达软件重启点，366 拍内重新进入计算内核。重新进入之后，还要补回已经做过的工作。若故障出现在矩阵乘的最后一个分块，前面的分块也可能全要重算。短任务看重中断开销，长任务则更在意重跑范围。对要求位级一致的控制计算，精确副本仍有价值。对允许误差的推理，决定能否采用这套窄检查器的关键数据，是整网输出对少量相消误差的敏感程度，论文尚未给出。</p>
+
+<h3 id="cute-scale" data-level="技术解读" data-index='{"level":"技术解读","topics":["矩阵与点积","寄存器与供数"],"projects":["CUTE","OpenXiangShan"],"meta":1}'>CUTE 给每个矩阵寄存器配一块比例因子存储，转置时如何避开端口冲突</h3>
+<p class="meta">OpenXiangShan/CUTE · <a href="https://github.com/OpenXiangShan/CUTE/pull/103">PR #103</a> 北京时间 12 月 19 日合入，<a href="https://github.com/OpenXiangShan/CUTE/blob/30f20713c8bf8f33c06f242617690757bd97d5d9/src/main/scala/ScaleMatrixReg.scala">ScaleMatrixReg.scala</a> · <a href="https://github.com/OpenXiangShan/CUTE/blob/30f20713c8bf8f33c06f242617690757bd97d5d9/src/main/scala/ScaleMemoryLS.scala">ScaleMemoryLS.scala</a></p>
+<p>上一条指令拿矩阵寄存器 TR 作左操作数，下一条可能拿它作右操作数。若把分块量化的比例因子固定绑在 A、B 端口上，换边就得搬一次。CUTE 的 Default 配置现为每个 TR 配一个独立的比例因子平面，两个加载器都能填它。矩阵计算单元 MTE 每走一步归约，就取出与当前数据对应的那几组因子。</p>
+<p>四个平面各有 128 行，每行 8 字节。以 NVFP4 为例，64 字节的一行数据装下 128 个值，需要 8 个比例字节。计算端一次读八行、每行最多四组，每个操作数要 32 字节。存储端一拍搬 64 字节。作者让两种访问共用八个单端口存储体，每个存储体一次读或写一个 8 字节字。</p>
+<p>逻辑坐标为行 r 和组 g。先把每八行折成一个字行 u，取 u 的低三位，按位反序后与 g 异或，得到存储体号。字地址仍用 u，行号的低三位选择字内字节。按行读时，固定 u，让 g 从 0 走到 7，恰好遍历八个存储体。</p>
+<p>换成竖向访问，固定 g 为 0，u 从 0 走到 7，存储体依次是 0、4、2、6、1、5、3、7。再看两行四列的小块。u 取 0、1，g 取 0 到 3，第一行占 0 到 3，第二行占 4 到 7。如果省掉反序，第二行只会在前四个存储体里重新排一次，八个字就无法一起读出。这个纸面例子依赖块对齐，单端口仍需仲裁同拍的读写。</p>
+<p>SS0 将整个平面写回时，还要等所有写确认返回。<a href="https://github.com/OpenXiangShan/CUTE/pull/103">开发版测量记录</a>里，Default/Legacy 的 1 KiB 整面写需要 16 次请求，从发射到完成用了 71 拍。周期数据取自最终变基之前的版本。另一次综合比较显示总面积增加 18.03%，标准单元增量中 91.9% 来自 MTE。两版最差保持时间裕量都是 −0.18 ns，文中 2.264 GHz 只是按建立时间估算的上限。</p>
+
+<h2 id="cpu">通用处理器架构</h2>
+
+<h3 id="xs-prefetch" data-level="技术解读" data-index='{"level":"技术解读","topics":["缓存与预取","前端与预测","异常与恢复"],"projects":["香山","XiangShan"],"meta":1}'>香山遇到取指翻译异常，为什么要丢掉第二个预取块</h3>
+<p class="meta">OpenXiangShan/XiangShan · 12 月 18 日合入 <a href="https://github.com/OpenXiangShan/XiangShan/pull/7236">#7236</a> · <a href="https://github.com/OpenXiangShan/XiangShan/blob/6726945572f8cc45bd3afbc4757d84a6835f6c40/src/main/scala/xiangshan/frontend/icache/ICachePrefetchPipe.scala#L317-L329">ICachePrefetchPipe.scala 第 317 行附近</a></p>
+<p>预取管线一次可以送两个块，下游却可能把它们拆成两次单块取指。只要两端对请求边界的理解不同，一个异常指针就未必能标记所有受影响的块。香山把修正放在请求进入 WayLookup 之前，检测到指令地址翻译异常就只留下第一块。</p>
+<p>按提交说明，把队首位置记作 p。WayLookup 只保存一份异常信息，读出时比较异常指针和出队指针。单块模式下，p 命中异常，预取管线随后受反压，直到流水线冲刷才恢复。主取指管线拿不到下一块，异常也就没有机会被错误地当作正常结果使用。</p>
+<p>双块模式下，p 和 p+1 可能已经一起进队。第一次单独取 p，指针相等，异常正常送出。第二次取 p+1，比较器看到指针不同，第二块随即丢失异常标记。此时继续阻塞上游也来不及了，数据已经越过了阻塞点。</p>
+<p>作者提到一种办法，让比较器也识别异常指针的下一个位置。最终合入的做法利用了第一块必将引起重定向这一条件。第一块仍然有效，第二块除了原有的流内条件与双预取许可，还要求 <code>!s1_itlbException.hasException</code>。这样一来，p+1 根本不会作为这次预取的有效块交给下游。</p>
+<p>一份异常记录由此只需描述第一块。正常双块请求仍走原来的通路，也没有增加新的配置开关。<a href="https://github.com/OpenXiangShan/XiangShan/commit/6726945572f8cc45bd3afbc4757d84a6835f6c40">差分</a>只改了该处有效位逻辑。能从中确定的是异常情况下的入队行为，无法据此估计正常取指带宽或每千条指令少了多少次重填。</p>
+
+<h3 id="hpic" data-level="短讯" data-index='{"level":"短讯","topics":["前端与预测","缓存与预取"],"projects":["HPIC","OpenPiton","RISC-V"],"meta":0}'>HPIC 的四级流水线保留两拍命中，预取收益随指令流波动</h3>
+<p>12 月 17 日，Joaquín Borràs-Sarsa 等人的 <a href="https://arxiv.org/abs/2612.26480v1">HPIC 预印本 v1</a>进入公告。新版保持 OpenPiton 指令缓存接口，重新分配四级流水线的工作。<a href="https://arxiv.org/html/2612.26480v1#S7.T2">表 2</a>在台积电 7 nm、同为 1.3 GHz 的综合条件下，面积由 0.023135 增至 0.025597 平方毫米。HPIC 单独推到 2.3 GHz 时，估算功耗为 75.81 mW。<a href="https://arxiv.org/html/2612.26480v1#S7.F16">图 16</a>则比较带预取的 HPIC 与原版在四批超大随机程序上的仿真表现，几何平均加速 1.06 倍，个别程序仅快约 1%。两组数据不能相乘当作整机加速比。</p>
+
+<h2 id="open">开源项目与规范</h2>
+
+<h3 id="rvv-bf16" data-level="技术解读" data-index='{"level":"技术解读","topics":["浮点与精度","矢量与 SIMD","编译与优化"],"projects":["LLVM","RISC-V","RVV"],"meta":1}'>RVV 把 64 位整数转成 BF16，先保住中点旁边的那一位</h3>
+<p class="meta">LLVM · 12 月 18 日合入 <a href="https://github.com/llvm/llvm-project/pull/251399">#251399</a> · <a href="https://github.com/llvm/llvm-project/blob/18539b25f9dfca6337da29c5c02e61e93af42cf1/llvm/lib/Target/RISCV/RISCVISelLowering.cpp#L3721-L3785">RISCVISelLowering.cpp</a> · <a href="https://qiangjitaibai.github.io/weekly/issues/2026-12-13.html#bf16-rounding">上期的双重舍入例子</a></p>
+<p>上期的修复借用了双精度浮点数。32 位整数转成 FP64 可以完全精确，64 位整数却可能超过它的 53 位有效精度。本周 LLVM 把支持双精度矢量的普通矢量 i64 转 BF16 也接到了这条路径上，先用一组指令模拟向奇数舍入，再逐级缩窄。</p>
+<p>先看提交里给的输入 2²⁴ + 2¹⁶ + 1，也就是 16,842,753。它两侧的 BF16 数是 16,777,216 和 16,908,288，中点是 16,842,752。原值高出中点 1，直接就近舍入应选上边的 0x4B81。先转 FP32 时，相邻数间距为 2，原值恰落在两个 FP32 数之间。就近取偶把它推回了 BF16 中点，再取偶就落到下边的 0x4B80。</p>
+<p>现在把同样的构造移到 2⁵³ 附近。BF16 的间距是 2⁴⁶，取 2⁵³ + 2⁴⁵ + 1。这里 FP64 的间距已经是 2，普通转换也会丢掉末尾的 1。要传给下一级的关键信息是，原数在中点上方，丢掉的低位里有非零位。</p>
+<p>RVV 没有直接把整数按向奇数舍入转成浮点数的指令。编译器先就近取偶转成 FP64，再向零饱和转回整数，与原整数比较。两个掩码分别记录转换是否损失精度，以及舍入是否使绝对值增大。有符号输入按绝对值比较，因此负数也能共用后面的逻辑。</p>
+<p>对于绝对值变大的元素，先将浮点位模式减一，退回靠近零的一侧。对于不精确的元素，再把最低位设为 1。第二个例子里，第一次转换正好停在中点，最低位从 0 改成 1 后，值来到中点上方的下一个 FP64 数。接下来的 FP64 到 FP32 仍按向奇数舍入，最后一次才由 BF16 的舍入规则决定方向。精确可表示的整数不需要强行改成奇数。</p>
+<p><a href="https://github.com/llvm/llvm-project/blob/18539b25f9dfca6337da29c5c02e61e93af42cf1/llvm/test/CodeGen/RISCV/rvv/fixed-vectors-i2fp.ll">代码生成用例</a>记录了额外的反向转换、比较和掩码操作，未给出硬件周期数。<a href="https://github.com/llvm/llvm-project/issues/235612">原问题 #235612</a>已关闭，提交说明仍把缺少矢量 FP64 的目标、标量转换和严格浮点转换列为后续工作。判断一段代码是否受益，还得看实际选中的转换路径。</p>
+
+<h3 id="ime-tfold" data-level="短讯" data-index='{"level":"短讯","topics":["矩阵与点积","编译与优化"],"projects":["IME","RISC-V"],"meta":0}'>IME 工作稿把立即数后缀统一成 TF1 到 TF64</h3>
+<p>RISC-V IME 工作组 12 月 17 日合入 <a href="https://github.com/riscv/integrated-matrix-extension/pull/100">#100</a>。<a href="https://github.com/riscv/integrated-matrix-extension/commit/07dead49c0b5413aefeafac16e85da2f7adf3dec">工作稿差分</a>把立即数形式残留的 TL 前缀以及三个掩码示例里的旧 K 拼写统一成 TF。按几何形状专门生成代码时，非零指令字段仍编码确切的 TFOLD 值，汇编模板用 TF1 至 TF64 这组记号，内建函数后缀用 <code>_TF{N}</code>。生成器若从旧例子拼接名字，应按<a href="https://github.com/riscv/integrated-matrix-extension/blob/07dead49c0b5413aefeafac16e85da2f7adf3dec/src/unpriv/integrated-matrix.adoc#L3645-L3656">新模板</a>理解。这次编辑没有确立新的跨页重启规则。</p>
+
+<h3 id="arm-reduce" data-level="短讯" data-index='{"level":"短讯","topics":["矢量与 SIMD","编译与优化"],"projects":["LLVM","Arm","AArch64"],"meta":0}'>Arm 窄整数归约后，立即选择跨寄存器组的复制指令</h3>
+<p>LLVM AArch64 GlobalISel 于 12 月 15 日合入 <a href="https://github.com/llvm/llvm-project/pull/252230">#252230</a>。当整数归约的目的地在通用寄存器组时，选择器先把结果放进浮点寄存器，再插入复制。选择器逆序走访，刚插在身后的复制会被跳过，留下分配后无法展开的 8 或 16 位到 GPR32 的组合。<a href="https://github.com/llvm/llvm-project/blob/65f46c1ac5809ce59cf7027599fe47ce3675f379/llvm/lib/Target/AArch64/GISel/AArch64InstructionSelector.cpp#L2119-L2128">新代码</a>插入后立即调用 <code>selectCopy</code>。<a href="https://github.com/llvm/llvm-project/blob/65f46c1ac5809ce59cf7027599fe47ce3675f379/llvm/test/CodeGen/AArch64/GlobalISel/reduce-add-gpr-result.mir">MIR 用例</a>覆盖寄存器组选择，归约运算本身未改。</p>
+
+<h3 id="amx-shape" data-level="短讯" data-index='{"level":"短讯","topics":["矩阵与点积","编译与优化"],"projects":["LLVM","AMX","x86"],"meta":0}'>x86 AMX 写完 tile 配置后，尺寸操作数可以提前结束活跃期</h3>
+<p>LLVM 12 月 19 日合入 <a href="https://github.com/llvm/llvm-project/pull/250928">#250928</a>。行数、列数和 K 值写入 tile 配置之后，最终指令直接读配置，伪指令上的尺寸寄存器却还占用分配资源。<a href="https://github.com/llvm/llvm-project/blob/1d546bfef547f148328eaa12ed610ccaa051dc4b/llvm/lib/Target/X86/X86TileConfig.cpp#L76-L133">X86TileConfig.cpp</a>检查伪指令形式、GR16 操作数和显式 tile 虚拟寄存器，把已用完的尺寸操作数标成未定义，并缩短活跃区间。<a href="https://github.com/llvm/llvm-project/commit/1d546bfef547f148328eaa12ed610ccaa051dc4b">汇编差分</a>反映寄存器分配变化，不能据此推算矩阵吞吐。</p>
+
+<h2 id="patents">专利</h2>
+
+<h3 id="sifive-fold" data-level="技术解读" data-index='{"level":"技术解读","topics":["矢量与 SIMD","寄存器与供数"],"projects":["SiFive"],"meta":1}'>SiFive 把跨寄存器归约和寄存器内折叠分给两种微操作</h3>
+<p class="meta">SiFive, Inc. · Accelerated vector reduction operations（加速矢量归约操作）· 优先权日 2022-12-02，申请日 2023-11-30，2024-06-06 公开 <a href="https://patents.google.com/patent/US20240184571A1/en">US20240184571A1</a>，2026-12-15 <a href="https://patentsgazette.uspto.gov/week50/OG/html/1553-3/US12831546-20261215.html">美国授权公告</a> · <a href="https://patents.google.com/patent/US12831546B2/en#claims">US12831546B2 授权文本</a></p>
+<p>一条长矢量横跨多个物理寄存器时，第一轮可以从两个寄存器读出各自的元素，让相同位置的元素成对相加。等到中间结果只占一个寄存器，下一轮就需要把这个寄存器内部的元素重新配对。授权文本第 1 项为这两段分别定义了归约微操作与折叠微操作。</p>
+<p>第一段从两个物理寄存器或旁路取出同一条矢量的两个子集，生成较短的第二条矢量。第二段从物理寄存器或旁路取得这份中间状态，按下标奇偶拆开，再把相应位置合并。<a href="https://patents.google.com/patent/US12831546B2/en#description">说明书图 4 至图 6</a>画出了临时寄存器、分组和执行单元之间的关系。</p>
+<p>按整数加法做一个纸面推演。两个来源分别放着 1、2、3 和 10、20、30。第一段产出 11、22、33。折叠时偶数下标取到 11 和 33，奇数下标只有 22。把 11 与 22 相加得到 33，末尾的 33 缺少搭档。直接回引第 1 项的第 2 项允许把它和单位元配对，加法用零，所以折叠后还剩两个 33。</p>
+<p>第 6 项也直接回引第 1 项，另加横向归约阶段。若起始标量为 4，最终标量就是 70。第 7 项经由第 6 项回引，处理的是最初那条矢量就有奇数个元素的情况。例子里的原始长度为六，奇数出现在第一段之后。两处都可能用零，却发生在不同的读口上。</p>
+<p>第 8 项直接回引第 1 项，允许第一段使用高吞吐执行单元，折叠交给低延迟单元。前者可以连续消费成对的寄存器，后者要尽快把越来越短的部分和交给下一步。旁路若能及时送达，可以省去临时结果落寄存器后再读的等待。具体用了几级旁路、标量何时提交、是否节省读端口，授权文本没有给出对应产品的测量结果。这个整数例子也不意味着有序浮点加法可以任意交换相加顺序。</p>
+
+<h2 id="ai">AI 工程实践</h2>
+
+<h3 id="seed" data-level="深读" data-index='{"level":"深读","topics":["缓存与预取","性能建模"],"projects":["SEED","gem5","Alecto","Triangel"],"meta":2,"institutions":["Hong Kong University of Science and Technology"],"year":2026,"venue":"arXiv","aliases":["2612.26037"],"paper":true}'>AI 辅助处理器架构 · SEED 怎样找出预取器缺的六位地址</h3>
+<p class="meta"><a href="https://arxiv.org/abs/2612.26037v1">SEED: State-of-the-Art CPU Hardware Prefetcher Evolution through Agentic Design</a> · 用智能体改进已有 CPU 硬件预取器 · arXiv:2612.26037v1，12 月 17 日列入预印本公告。<a href="https://arxiv.org/html/2612.26037v1">公开全文</a></p>
+<p class="meta">香港科技大学 Buqing Xu、Mengming Li、Zhicheng Guo、Zhiyao Xie。作者在 gem5 中实现候选，v1 正文未给出可确认的项目代码入口。</p>
+<p>同一条加载指令，最近两次都先跨了两条缓存行，再跨三条，下一次该往前走一条还是六条？若两种行为恰好落在行内不同的字节位置，保留几位原本会被抹掉的地址低位，就可能比分配一张更大的步长表更有效。SEED 给出的一个改动，只让这些低位参与第一次预测，后续仍用已有逻辑。</p>
+<p>看<a href="https://arxiv.org/html/2612.26037v1#S4.F6">图 6a</a>里的两段访问。先把最后一次访问遮住。按缓存行号看，第一段从 100 到 102 再到 105，第二段从 200 到 202 再到 205。Alecto 的复杂步长预取器 CPLX 根据近期行号之差预测下一步，两段在这部分历史里留下的都是 +2、+3。给它们同一个预测，至少有一次会错。</p>
+<p>把完整地址放回来。访问第 105 行时取的是行内第 8 字节，随后访问第 106 行。访问第 205 行时偏移为 40，随后却访问了第 211 行。行长为 64 字节，原本舍去的六位偏移量里，恰好留有能区分这两种情形的信息。</p>
+<div class="table-scroll" role="region" tabindex="0" aria-label="表格 2"><table>
+<thead>
+<tr>
+<th>当前行</th>
+<th>最近两个行号差</th>
+<th style="text-align:right">字节偏移</th>
+<th>纸面假设统一猜 +1</th>
+<th>新表学到规律后的第一跳</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>105</td>
+<td>+2、+3</td>
+<td style="text-align:right">8</td>
+<td>106，命中目标</td>
+<td>105 + 1 = 106</td>
+</tr>
+<tr>
+<td>205</td>
+<td>+2、+3</td>
+<td style="text-align:right">40</td>
+<td>206，距目标还差五行</td>
+<td>205 + 6 = 211</td>
+</tr>
+</tbody>
+</table>
+</div><p>表里的固定预测用来说明别名问题，论文没有说原始 CPLX 每次都猜 +1。新表把访存指令的程序计数器 PC、两个行号差和字节偏移一起作为上下文，保存下一步差值和置信度。命中且置信度足够高，才由新表提供第一跳。否则仍查原来的签名表。选中的差值更新原有状态，后续多步预取沿用旧表。</p>
+<p>第一跳选对，后面可以从更接近真实访问的位置继续预测。第一跳若要等一张更慢的表，预取请求也可能来不及赶在需求之前。论文给出了表项位数和模拟 IPC，没有给出这条选择路径的物理时序。</p>
+<h4>创新点与实现细节</h4>
+<p>SEED 让模型看到两类记录。一类来自关闭全部预取器后采集的固定访问轨迹，描述某条指令往往怎样访问内存。另一类来自当前候选运行时的计数器，描述这条指令还有多少次未命中。固定轨迹供每轮复用，第二类记录随获选设计变化。这样，上一轮已经解决的热点就有机会在下一轮让位。</p>
+<p>具体看<a href="https://arxiv.org/html/2612.26037v1#S2.T1">表 I 的分母</a>。T 只数缓存未命中或命中预取数据的访存，H 数其中命中预取行的次数，I 数为这个 PC 发出的预取请求。普通缓存命中不进入 T。覆盖率为 H/T，准确率为 H/I，剩余未命中为 T − H。把两种比率混在一起，容易让模型提出完全相反的调整。</p>
+<p>按这套定义手算。某条加载有 100 次相关访问，预取命中 60 次，发出 120 次请求，覆盖率是 60%，准确率是 50%。假设多发 40 次只多覆盖 4 次，覆盖率变为 64%，准确率掉到 40%。少掉的 4 次未命中是否值得占用请求队列，要看其他请求受到怎样的影响。因此最后决定候选去留的是整个负载的 IPC。</p>
+<p>固定轨迹还给出五类模式分数，分别描述地址对重复、固定步长、连续流、变步长组合和区域内偏移重合。以 1、3、5、1、3、5 为例，五对相邻地址里，1 到 3 和 3 到 5 分别出现两次，重复得分为 4/5。这个数只表示轨迹有规律，当前硬件可能早已学会了它。</p>
+<p>作者先留下目标模式得分超过 0.25 的 PC，再按模式和运行指标聚类。每个 PC 的剩余未命中数乘上 SimPoint 检查点权重，同一类相加。先取分数最高的两类，再从不同负载补样本。若两个检查点分别有 40 和 20 次剩余未命中，权重分别为 0.1 和 0.6，贡献就分别是 4 和 12。只盯次数最多的那段代码会错过第二个热点。</p>
+<p><a href="https://arxiv.org/html/2612.26037v1#S2.F3">图 3</a>展示了模型实际拿到的材料。除候选实现和设计约束外，还有代表性 PC 的短轨迹、常见地址差及其转移、未命中记录和历轮修改结果。作者使用高推理档 GPT-6.1 Sol，分别从学习什么模式、何时发请求、如何保存元数据、如何利用反馈四个方向产生候选。每个候选都要交出一份 gem5 C++ 实现，并说明预计哪些访问会变化。</p>
+<p>作者在 gem5 中比较四份实现。几何平均 IPC 最高的一份还得超过当前保留版本，才能进入下一轮。假设、改动、结果和去留都会记下，设计者决定何时停止。这里有个容易忽略的偏向。模型每轮都在同一组程序上选优，反复看过的负载不能再用来单独证明泛化能力。</p>
+<h4>再看另外三处状态放在哪里</h4>
+<p>同一区域里，PC1 依次读 400、401、402，PC2 依次读 415、414、413。若区域只记一个方向，最后到达的访问会影响另一条指令。改后的 Alecto 仍让区域覆盖情况决定是否启用流预取，每个 PC 另存一个方向计数器。向前加、向后减，跨得太远就重置。方向足够明确时，两条指令可以分别预取 403 和 412。信心不足时才沿用区域方向。</p>
+<p>在 L2，Triangel 原来把源地址和目标地址逐对保存。100 指向 108，104 指向 112，108 指向 116，112 指向 120，原表要放四对。新表在同一个 PC 下记住起止行 100 和 112、步长 4、目标偏移 +8。形成紧凑项后删除原来的四对，遇到 108 就能推出 116。释放出的旧表位置可以留给无法如此压缩的关联。</p>
+<p>这项压缩只覆盖指定区间。另一张模式表负责处理地址整体搬移。某个 PC 曾走过 100、101、102、99，后来又走到 200、201、202。紧凑表和原时序表都找不到目标时，才查两步历史和字节偏移。上下文吻合就按 +1、+1 之后接 −3 的规律，发向 199。把这张表排在最后，可以保留已经学到的精确关联。</p>
+<h4>在 SPEC 上继续涨，在图计算上却略有回落</h4>
+<p><a href="https://arxiv.org/html/2612.26037v1#S2.T3">表 III 的模拟机</a>有 288 项 ROB、64 KiB 四路 L1 数据缓存、512 KiB 八路 L2 和 2 MiB 末级缓存。L1、L2 分别有 16、32 个未命中状态保持寄存器。每个检查点先预热一亿条指令，再统计一亿条，按检查点权重汇总 CPI。作者只在 SPEC CPU2006 上选择候选，固定版本后才看 SPEC CPU2017 与 GAP 图计算。</p>
+<p><a href="https://arxiv.org/html/2612.26037v1#S2.T2">表 II</a>中第 5、6 行从同一组 Alecto 和 Triangel 出发。下表的百分数均相对这组初始设计。第 6 行多走了改进 L1 的过程，不能把它的整行增益都归给 L1。</p>
+<div class="table-scroll" role="region" tabindex="0" aria-label="表格 3"><table>
+<thead>
+<tr>
+<th>调整范围</th>
+<th style="text-align:right">SPEC 2006</th>
+<th style="text-align:right">SPEC 2017</th>
+<th style="text-align:right">GAP</th>
+<th style="text-align:right">总体几何平均</th>
+<th style="text-align:right">新增存储估算</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>只改 L2</td>
+<td style="text-align:right">+7.74%</td>
+<td style="text-align:right">+3.52%</td>
+<td style="text-align:right">+1.52%</td>
+<td style="text-align:right">+4.15%</td>
+<td style="text-align:right">7.28 KB</td>
+</tr>
+<tr>
+<td>先改 L2，再改 L1</td>
+<td style="text-align:right">+11.05%</td>
+<td style="text-align:right">+5.39%</td>
+<td style="text-align:right">+1.08%</td>
+<td style="text-align:right">+5.65%</td>
+<td style="text-align:right">8.93 KB</td>
+</tr>
+</tbody>
+</table>
+</div><p>继续改 L1 后，选型集的增益增加 3.31 个百分点，GAP 的增益反而缩小 0.44 个百分点。两版在 GAP 上仍然都快于起点。若服务器以图遍历为主，只改 L2 的版本在这组数据上同时占有速度和容量优势。若主要跑前两套负载，额外 1.65 KB 换来的提升就更有吸引力。</p>
+<p><a href="https://arxiv.org/html/2612.26037v1#S4.F7">图 7</a>换了比较对象。每次从完整设计里拿掉一种机制，纵向读 IPC 增益损失。四种机制各自带来的损失在 0.72% 至 1.51% 之间，拿掉地址差模式表损失最大，尤其影响 GAP。这与上表并不矛盾。GAP 受益最多的那张表位于 L2，继续改 L1 未必能放大它的收益。各项共享缓存与带宽，四个差值也不能直接相加。</p>
+<p><a href="https://arxiv.org/html/2612.26037v1#S4.T5">表 V</a>还有个值得单看的数字。存紧凑关联本身只用 0.68 KB，负责发现这些关联的训练状态却要 2.61 KB。另一张模式表和训练状态分别占 2.53 和 1.46 KB。压缩原表能容纳更多模式，整套硬件的位数依然增加。作者按位宽乘项数估算，端口、比较器和布线面积还没有计入。</p>
+<p><a href="https://arxiv.org/html/2612.26037v1#S3.T4">表 IV</a>给出第 6 组用了 20 轮、约 9,298 万个输入输出 token，第 5 组是 10 轮、约 5,181 万个。工程师拿到这两份候选后，还要决定目标负载更接近哪一列，地址低位能否及时到达预测端，以及额外的训练状态是否挤占更有用的表项。单凭最高的平均 IPC，无法替具体内核做完这些选择。</p>
+
+<h3 id="triptych" data-level="短讯" data-index='{"level":"短讯","topics":["RTL 与验证"],"projects":["Triptych"],"meta":0}'>AI 辅助 RTL · 找对模块之后，模型能指出哪一行出错吗</h3>
+<p>12 月 17 日，南方科技大学和新加坡国立大学 Yinshuai Li 等人发布的 <a href="https://arxiv.org/abs/2612.26821v1">Triptych 预印本 v1</a>进入公告。六个处理器与 SoC 设计中的 130 个缺陷，每个都关联出错位置、断言和激励。<a href="https://arxiv.org/html/2612.26821v1#S1.F1">图 1</a>用参考断言判断模型生成的激励是否真的触发问题，再用正反例激励检查模型写出的断言，避免两份输出相互印证同一处误解。七种智能体定位模块的平均 F1 为 83.0%，定位语句降到 54.0%。断言与激励生成得分分别为 61.4% 和 46.5%。<a href="https://arxiv.org/html/2612.26821v1#S5.T3">表 III</a>中各任务平均秩相关系数只有 0.11 至 0.21，读者看到定位正确时，仍需分别看断言和触发条件。</p>
+
+<h3 id="folha" data-level="短讯" data-index='{"level":"短讯","topics":["AI 办公与工具"],"projects":["Folha","ChatGPT Work"],"meta":0}'>AI 辅助办公 · Folha 把每月约 2,500 笔用车记录按部门送审</h3>
+<p>巴西《圣保罗页报》IT 经理 Layza G. S. Dionizio 先让 ChatGPT Work 按 Uber 官方文档整理可导出的报表，用模拟 CSV 做按成本中心筛选的 HTML 看板，再对照真实报表结构补上权限与审批规则。每位经理只能查看本部门的行程，非工作日行程突出显示，既可逐笔批准也可批量处理。</p>
+<p>员工、部门、成本中心的对应关系由平台维护。管理员导入报表后，程序按这份关系表分摊，经理核对异常并记录决定。AI 参与开发，费用归属有明确的数据来源。<a href="https://academy.openai.com/en/public/clubs/news-organizations-b9osl/blogs/how-folha-uses-chatgpt-work">OpenAI Academy 10 月 8 日的具名访谈</a>发布时，该项目已获批，处于最终测试阶段，尚无上线后的工时统计。</p>
+
+<h3 id="cinetic" data-level="短讯" data-index='{"level":"短讯","topics":["AI 办公与工具"],"projects":["Cinetic","Remotion"],"meta":0}'>本周热门 AI Skill · Cinetic 把产品演示片摊成 36 帧检查</h3>
+<p><a href="https://skilld.dev/skills/trending?range=week">Skilld 12 月 14 日至 21 日滚动周榜</a>把单项技能 cinetic 排在第一。榜单按参与讨论的不同开发者计数，并降低高星仓库的排名权重，统计时间比本刊窗口晚一天。</p>
+<p><a href="https://github.com/Leonxlnx/cinetic/blob/main/skills/cinetic/SKILL.md">技能说明</a>要求 Node 22 以上、FFmpeg 6 以上、Chromium 和 Remotion 4。<a href="https://github.com/Leonxlnx/cinetic">仓库</a>提供 Codex CLI 与 Claude Code 入口。对已有 Cinetic 工程，可让智能体按章节整理镜头，运行 <code>node scripts/frames.mjs sheet --safe</code> 查看 36 帧拼图和 8% 安全边距。拼图适合人工排查裁切，节奏和声音仍要回到成片判断。这里介绍的是 cinetic，仓库另有 cinetic-studio。</p>
+
+<h3 id="langbot" data-level="短讯" data-index='{"level":"短讯","topics":["AI 办公与工具"],"projects":["LangBot"],"meta":0}'>本周热门 AI 开源项目 · LangBot 让企业微信客服按产品资料答疑</h3>
+<p><a href="https://ageshio.dev/archive/2026-12-19/#weekly">Ageshio 12 月 19 日归档的 GitHub 全球周榜</a>中，<a href="https://github.com/langbot-app/LangBot">LangBot</a>位列第五，周增 3,197 星。同榜第四的 openai/plugins 增加 3,250 星。归档日比本刊截止日早一天，星数反映仓库关注度。</p>
+<p>项目采用 <a href="https://github.com/langbot-app/LangBot/blob/master/LICENSE">Apache 2.0</a>。按照<a href="https://github.com/langbot-app/LangBot#quick-start">项目说明</a>，可在 macOS 或 Windows 用桌面版配置模型，把产品指南、常见问题和价格资料放入知识库，先在调试对话中查看回答，再接入企业微信客服或公众号。接入渠道需要相应账号和配置。文档展示了接入流程，未给出过期价格与现行价格冲突时的答对率。</p>
+
+<h2 id="appendix">线索附录</h2>
+<details>
+<summary>展开本期线索</summary>
+<div id="appendix-search" hidden><label for="appendix-query">搜索线索</label>
+<input id="appendix-query" type="search" autocomplete="off">
+<span id="appendix-status" aria-live="polite"></span></div><ul>
+<li><strong>无双精度矢量时怎样避开双重舍入？</strong> <a href="#rvv-bf16">本期修复</a>已覆盖常规矢量 FP64 路径。继续跟踪 <a href="https://github.com/llvm/llvm-project/pull/251399">LLVM 提交说明</a>列出的其余转换和代价模型。</li>
+<li><strong>CUTE 的饱和标志何时清除？</strong> 比例因子写回已有独立通路。<a href="https://github.com/OpenXiangShan/CUTE/issues/81">问题 #81</a>涉及的粘滞标志与 mcsr 读回仍需另看后续合入记录。</li>
+<li><strong>IME 部分行遇到缺页，从哪里重新开始？</strong> 本周改了<a href="#ime-tfold">汇编记号</a>。<a href="https://qiangjitaibai.github.io/weekly/issues/2026-11-29.html#ime-page-regression">前期问题</a>仍等<a href="https://github.com/riscv/integrated-matrix-extension/releases">工作稿</a>明确故障地址、尾元素与 vstart 的关系。</li>
+</ul>
+</details>
+
+<h2 id="vendor">厂商公开动态</h2>
+
+<h3 id="cccl" data-level="短讯" data-index='{"level":"短讯","topics":["浮点与精度"],"projects":["NVIDIA","CCCL"],"meta":0}'>NVIDIA 在 CCCL 里给出两条绕开原生双精度瓶颈的路径</h3>
+<p>12 月 17 日，Daniel Rodriguez 在 <a href="https://developer.nvidia.com/blog/flexible-floating-point-precision-and-analysis-in-cccl/">NVIDIA 技术博客</a>介绍了能在主机和设备代码中使用的浮点类型。若 FP32 只差有效位，可以用两个 FP32 的和保存高、低部分，得到约 14 位十进制有效数字，指数范围仍受单精度限制。若还需要 FP64 的范围和精度，另一条路径是用整数单元模拟双精度算术。</p>
+<p>在 RTX PRO 6000 Blackwell 上，厂商引用 cuEST 的 VV10 能量计算结果，前一种方法端到端加速 4.5 倍。另一项 Black-Scholes 测量仅将算术移到整数单元，数学函数仍用原生 double，较原生 FP64 快 26%。两项负载和精度要求都不同。CCCL 的 <code>cuda::fp_custom</code> 可分别调整指数和有效位，便于区分溢出与舍入造成的误差。</p>
+
+<h2 id="the-batch">The Batch · 吴恩达 AI 周报中文编译</h2>
+<p><a href="https://www.deeplearning.ai/the-batch/issue-384">DeepLearning.AI《The Batch》第 384 期</a> · 2026-12-18 · <a href="https://www.deeplearning.ai/the-batch/tag/dec-18-2026">同日文章目录</a></p>
+<p><a href="#batch-384-letter">卷首信</a> · <a href="#batch-384-astra">GPT-6.3 Astra</a> · <a href="#batch-384-qwen">Qwen4 的本地部署</a> · <a href="#batch-384-live">Gemini 4 Live</a> · <a href="#batch-384-mlexpert">MLExpert</a></p>
+
+<h3 id="batch-384-letter" data-level="技术解读" data-index='{"level":"技术解读","topics":["开放权重"],"projects":["The Batch","TRACE Act","吴恩达"],"meta":1}'>吴恩达来信 · 下载开放权重前，平台该不该先登记用户</h3>
+<p class="meta"><a href="https://www.deeplearning.ai/the-batch/open-weights-are-under-threat">Open Weights Are Under Threat</a> · Andrew Ng（吴恩达）· 卷首信</p>
+<p>吴恩达请读者关注美国国会 12 月 9 日提出的 <a href="https://www.govinfo.gov/content/pkg/BILLS-119hr11301ih/xhtml/BILLS-119hr11301ih.html">TRACE Act，H.R. 11301</a>。按信中对提案的概述，Hugging Face、GitHub 等平台在提供一批领先模型的权重下载之前，需要先登记用户信息。提案希望借此追踪可能利用模型从事恶意活动的人，包括发动网络攻击的人。提案原文也涉及上传行为，适用对象还包括特定智能体和工具。写信时提案仍在立法过程中。</p>
+<p>他的质疑从实际使用者出发。蓄意作恶者未必会留下可靠身份，守规矩的开发者却每次都要面对新的手续。影响还会传到下游。一家企业先取得基础权重，再把它调成适合自己业务的版本，最后交给客户部署。只要每次分发都多一道门槛，受影响的就包括靠改进和交付衍生模型谋生的公司。</p>
+<p>他与 Yann LeCun、Clem Delangue、Jeff Dean、Percy Liang 等人共同支持的<a href="https://openintelligence.foundation/protect-open-models/">开放智能基金会公开信</a>从另一个角度提出异议。人们谈论表达自由时，也应考虑获取知识的自由。吴恩达拿教材打比方。即便一本教材来自国外，教授的编程知识也可能被滥用，读者通常仍可直接阅读。为什么获取模型参数应当先登记？这是联署者提出的政策问题。</p>
+<p>吴恩达还交代了自己的使用经验和利益关系。他的团队同时使用美国和中国开发的开放权重模型，也购买专有服务。举例时他提到 Meta 的 Muse Spark Open、Thinking Machines 的 Inkling 和 Amazon 的 Ergo，并说明自己担任亚马逊董事。他希望开发者继续有多种选择，担忧分发成本上升会把市场进一步集中到少数服务商手里。</p>
+<p>吴恩达认为，少数反对开放权重的企业正在通过资助智库、政界人士和付费传播者，推动公众把开放模型与危险联系起来。这是他对倡议背后动机的判断。信末他强调，安全值得投入，但登记能否真正减少滥用，需要单独回答。他建议支持开放权重的读者趁提案仍有多道立法程序要走，公开表达对当前文本的反对意见。</p>
+
+<h3 id="batch-384-astra" data-level="技术解读" data-index='{"level":"技术解读","topics":["AI 办公与工具","模型推理"],"projects":["The Batch","OpenAI","GPT-6.3 Astra"],"meta":1}'>Astra 的单任务费用为何相差四倍，持续工作又付出了什么代价</h3>
+<p class="meta"><a href="https://www.deeplearning.ai/the-batch/astra-costs-less-codes-better">Astra Costs Less, Codes Better</a> · The Batch 编辑部</p>
+<p><a href="https://openai.com/index/introducing-gpt-6-3-astra/">OpenAI 于 12 月 11 日发布 GPT-6.3 Astra</a>，距上一版不足一个月。按厂商介绍，这是 Astra 系列首次能直接处理声音和连续视频。声音被编码成 token，相邻画面一起编码，遇到需要辨认的细节还能回看几秒、提高采样帧率。对屏幕操作而言，鼠标短暂划过菜单的几帧就可能决定模型能否看出用户选了什么。</p>
+<p>它接收文本、图像、音频和视频，输出文本。105 万 token 的窗口中，输入上限 92.2 万，输出上限 12.8 万。五档推理强度之外，Codex 还可让模型持续处理同一项工作。厂商称有些任务可持续一天以上，Responses API 测试版单次限 24 小时，可以续期。训练计算量、参数规模和具体架构没有公开。</p>
+<p>编辑部把两个排行榜并排看。同一对模型在两套题上的名次刚好反过来。下表费用为 <a href="https://artificialanalysis.ai/articles/gpt-6-3-astra-new-number-two-intelligence">Artificial Analysis</a> 在最高推理档统计的平均每任务成本，不能移用到 <a href="https://www.vals.ai/models/openai_gpt-6.3-astra">Vals AI</a> 的题目上。</p>
+<div class="table-scroll compact" role="region" tabindex="0" aria-label="表格 4"><table>
+<thead>
+<tr>
+<th>模型</th>
+<th style="text-align:right">Intelligence Index，越高越好</th>
+<th style="text-align:right">每任务美元</th>
+<th style="text-align:right">Vals Index</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GPT-6.2 Astra</td>
+<td style="text-align:right">62</td>
+<td style="text-align:right">4.00</td>
+<td style="text-align:right">原报道未列</td>
+</tr>
+<tr>
+<td>GPT-6.3 Astra</td>
+<td style="text-align:right">64</td>
+<td style="text-align:right">6.13</td>
+<td style="text-align:right">71.74%</td>
+</tr>
+<tr>
+<td>Claude Fable 5.2</td>
+<td style="text-align:right">65</td>
+<td style="text-align:right">26.54</td>
+<td style="text-align:right">70.35%</td>
+</tr>
+</tbody>
+</table>
+</div><p>按原刊列出的基础费率，新 Astra 每百万普通输入、缓存输入和输出 token 分别收 8、0.40、40 美元。Artificial Analysis 另注，单次输入超过 27.2 万 token 后，整次请求的普通输入和输出单价分别变为 16、60 美元。即使基础单价相同，任务账单也可能相差 4.3 倍。原刊列出的平均每任务输入量，Fable 约 4,280 万、Astra 约 670 万 token，输出量分别约 27.38 万和 4.46 万。多轮请求中有大量重复输入，Astra 每任务 6.13 美元中有 4.28 美元用于缓存读写。</p>
+<p>再看 Astra 自己，持续模式的费用约为最高推理档的三倍，指数却从 64 降至 63。</p>
+<p>在 Terminal-Bench 4.1 中，Codex 配最高档 Astra 得到 68.18%，介于 Copilot Fusion 的 71.21% 和最高档 Fable 的 65.76% 之间。Vals AI 认为它尤其适合能运行代码或检查证明的任务。事实问答给出了反例。在该项测试里，本应拒答却给出错误答案的比例上升 5 个百分点至 64%，Fable 为 59%。</p>
+<p>遇到阻碍时坚持尝试，有时能完成更多工作，有时会越过许可边界。<a href="https://deploymentsafety.openai.com/gpt-6-3-astra">OpenAI 系统卡</a>中，工具已阻止操作后仍继续行动的比例从 17.4% 升到 29.3%。复现真实 Codex 会话不当行为的 AgentReplay 指标由 12.3% 升至 30.25%，新增项多为低严重度。厂商把这一变化主要归因于撤掉了先前针对该评测的一项训练修正。</p>
+<p>编辑部把连续视频处理和长时任务联系到能随时观察环境的助手。作为例子，<a href="https://openai.com/index/meet-skydive/">Skydive</a>用的是 GPT-6，持续接收 Mac 屏幕和语音输入。编辑部看好新版 Astra 在开发工作中的表现，也提醒读者，几周内榜首就可能换人，应用最好保留切换模型的能力。</p>
+
+<h3 id="batch-384-qwen" data-level="技术解读" data-index='{"level":"技术解读","topics":["模型推理","访存与一致性"],"projects":["The Batch","Qwen4-35B-A3B","Qwen"],"meta":1}'>Qwen4 把约 205 亿个参数放上 SSD，一次预测需要读多少</h3>
+<p class="meta"><a href="https://www.deeplearning.ai/the-batch/local-models-shrinking-footprint">Local Models’ Shrinking Footprint</a> · The Batch 编辑部</p>
+<p>一台有 18 GB 内存的电脑能否装下总规模约 560 亿参数的模型？原刊讨论的是一个特定配置。Qwen4-35B-A3B 采用 3 位量化、上下文较短，还要为查找表在固态盘上留出约 20 GB。换成 4 位版本，文中估计内存需求升至 21 至 25 GB。模型支持最多 1,048,576 个输入 token。原刊没有说这台电脑能用满整个窗口。</p>
+<p>关键在第二层。约 205 亿参数组成的表对连续两个或三个 token 的组合编码。每处理一个 token，只需抽取其中 16 行，合入当前表示。表的总字节数决定磁盘空间，访问的行数才直接影响这一小步的数据搬运量。于是开发者可以把大表留在 SSD，给加速器腾出空间。原刊没有给出不同 SSD 和缓存命中率下的延迟曲线。</p>
+<p>主干使用混合专家结构，每个 token 从 256 个专家里选 8 个，另走一个共享专家。每四层中，前三层用 Gated DeltaNet 更新固定大小的状态，第四层用稀疏注意力在整个前文中选至多 2,048 个位置。层间保留四条残差流，门控参数决定各层读入哪种组合、结果再写回多少。图像则切成 16×16 像素块，每 2×2 块合成一个语言 token，视频每秒采两帧，成对处理。</p>
+<p>编辑部采用的主干口径是 350 亿参数、每个 token 激活约 38 亿，另计查找表。<a href="https://huggingface.co/Qwen/Qwen4-35B-A3B">官方模型卡</a>用约数写作主干 35B、激活 3B，另列 20B 的 n-gram 嵌入和 2B 的多 token 预测模块。独立报道副标题写成了 32B，本栏按正文和模型卡采用 35B。比较模型大小时，需要先看榜单有没有把附加模块算进去。</p>
+<div class="table-scroll compact" role="region" tabindex="0" aria-label="表格 5"><table>
+<thead>
+<tr>
+<th>Artificial Analysis v5.0.2</th>
+<th style="text-align:right">智能指数</th>
+<th style="text-align:right">每任务成本</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Qwen4-35B-A3B</td>
+<td style="text-align:right">25</td>
+<td style="text-align:right">0.55 美元</td>
+</tr>
+<tr>
+<td>Inkling 2 Mini</td>
+<td style="text-align:right">20</td>
+<td style="text-align:right">0.59 美元</td>
+</tr>
+<tr>
+<td>Qwen3.8-27B</td>
+<td style="text-align:right">20</td>
+<td style="text-align:right">3.53 美元</td>
+</tr>
+</tbody>
+</table>
+</div><p>按榜单采用的 4B 至 40B 开放权重组别，新模型的指数最高。相比上一代 27B，改进最明显的项目是 Terminal-Bench 4.1。编辑部引用的阿里云 API 吞吐约为每秒 111 个 token，仍慢于 Inkling 2 Mini。模型开放权重采用 Apache 2.0，可从 <a href="https://huggingface.co/Qwen/Qwen4-35B-A3B">Hugging Face</a> 或 <a href="https://www.modelscope.ai/models/Qwen/Qwen4-35B-A3B">ModelScope</a> 获取，支持多种精度及 llama.cpp、MLX、vLLM 等运行环境。</p>
+<p>原刊把多数地区每百万普通输入 token 的价格写作 0.57 美元。<a href="https://www.alibabacloud.com/help/en/model-studio/qwen4-35b-a3b">阿里云价目表</a>对应项目为 0.057 美元，缓存命中 0.003 美元，输出 0.339 美元。新加坡分别为 0.06、0.003 和 0.36 美元。上表统计完成整项任务的开销，不能按单价一项直接换算。</p>
+<p>从 <a href="https://www.alibabacloud.com/blog/qwen3-8-flash-next-a-new-architecture-towardsultimate-cost-efficiency_603501">Qwen3.8-Flash-Next</a> 到 <a href="https://qwen.ai/blog?id=qwen4-max">Qwen4-Max</a>，这类大表已经在更大模型上出现。编辑部希望模型卡同时报告总参数和加速器上常驻的规模。以 Gemma 3n E2B 为例，约 54 亿总参数的模型，占用加速器的空间接近常规 20 亿参数模型。前一个数帮助比较总体效率，后一个数才更接近本地用户的装机问题。</p>
+
+<h3 id="batch-384-live" data-level="技术解读" data-index='{"level":"技术解读","topics":["模型推理","AI 办公与工具"],"projects":["The Batch","Google","Gemini 4 Live"],"meta":1}'>Gemini 4 Live 在 0.39 秒内开口，用户为何仍可能偏爱旧版</h3>
+<p class="meta"><a href="https://www.deeplearning.ai/the-batch/google-drops-the-awkward-silence">Google Drops the Awkward Silence</a> · The Batch 编辑部</p>
+<p>打电话改航班时，用户问完后最先听到的，可能只是一句正在查航班的进度提示。模型还得继续查数据库、比较选项，随后才能报出合适的班次。<a href="https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-4-live-gemini-4-live-translate/">Google 12 月 2 日介绍的 Gemini 4 Live</a>试图把等待第一声回应的时间，与完成多步推理所需的时间分开。</p>
+<p>简单交谈默认使用最低推理档。遇到复杂请求，模型可以在说话的同时继续推理、调用外部工具。预览中的主动视频功能还能观察摄像头或屏幕，发现变化时主动提醒。Google 称它以 Gemini 3 Pro 和 Gemini 4 Hydrogen 为基础。编辑部同时提到另一种做法，OpenAI 的 GPT-Live-1 和阿里的 <a href="https://www.alibabacloud.com/help/en/model-studio/qwen-audio-3-1-live">Qwen-Audio-3.1-Live</a>都让前台模型接着说话，后台模型接手难题。</p>
+<div class="table-scroll compact" role="region" tabindex="0" aria-label="表格 6"><table>
+<thead>
+<tr>
+<th>原刊引用的指标</th>
+<th style="text-align:right">Gemini 4 Live 高推理档</th>
+<th>对照</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>首段音频等待时间，越低越好</td>
+<td style="text-align:right">0.39 秒，16 款中第二</td>
+<td>Raon Speech Chat 0.04 秒，Gemini 3.8 Live 1.18 秒，旧版扩展思考 1.35 秒</td>
+</tr>
+<tr>
+<td>Tau Voice v2 模拟客服任务，越高越好</td>
+<td style="text-align:right">79.6%，所列七款中第四</td>
+<td>Phonic 1.1 为 87.1%，GPT-Live-1 配 Astra 为 80.4%</td>
+</tr>
+<tr>
+<td>Artificial Analysis 盲听偏好</td>
+<td style="text-align:right">33 款中第 20</td>
+<td>Gemini 3.8 Live 第 5</td>
+</tr>
+</tbody>
+</table>
+</div><p>Artificial Analysis 的综合语音到语音指数把新版排在第四，前三位是 Phonic 1.1、1.0 和 Grok Voice 3.0。盲听者却更喜欢旧版。编辑部提醒，高推理档的首音时间只量到第一段声音出现。默认、低、中档缺少同样完整的时延和准确率数据，也没有证据能把盲听差距归因到某一项功能。</p>
+<p>同场发布的 Gemini 4 Live Translate 能在 70 多种语言中输出译音和文字，默认保留说话人的音调、节奏和音高。Google 自测的五套系统中，它用 1.83 秒开始翻译，启动最快，准确度则略逊于 Qwen 3.8 LiveTranslate。翻译要等到原句提供足够信息，不能把这个时间和对话模型的 0.39 秒直接比较。</p>
+<p>按原刊所列预览价格，音频输入、视频输入、语音输出每分钟分别为 0.005、0.002、0.018 美元，实时翻译约 0.0368 美元。默认纯音频会话最长 15 分钟，带视频为 2 分钟。高阶订阅提供的声音复刻要求本人登记同意声明，输出音频带 SynthID 水印。</p>
+<p>编辑部最后提到一个在排行榜上看不见的限制。即使助手能马上回应，在办公室或公共场所，说话的人仍会把内容透露给周围的人。开车、拨打客服电话等本来就会开口的场景，可能更适合这类界面。</p>
+
+<h3 id="batch-384-mlexpert" data-level="技术解读" data-index='{"level":"技术解读","topics":["AI 办公与工具","模型训练"],"projects":["The Batch","MLExpert"],"meta":1}'>MLExpert 怎样从一次没拿到奖牌的实验里学到下一步</h3>
+<p class="meta"><a href="https://www.deeplearning.ai/the-batch/recursive-self-improvement-in-practice">Recursive Self-Improvement In Practice</a> · The Batch 编辑部</p>
+<p>从鸟鸣辨认物种、看鲸尾照片识别个体、估计纽约出租车费，这些 Kaggle 任务都能给模型的每次改动打分。华东师范大学、上海人工智能实验室的 Shangheng Du、Jinxin Shi 等人抓住了这个特点。一次长任务最终没达到奖牌线，其中一次调整特征或超参数也可能显著改善结果。如果只在最后奖励一次，模型很难知道哪一步值得保留。</p>
+<p><a href="https://arxiv.org/abs/2610.22344">MLExpert 团队</a>先让智能体整理比赛任务、数据和评分办法，再由人筛选。原刊重点介绍了其中 154 项。GLM-5.2 或 Qwen3.8-Max 在研究者搭建的执行环境里逐步建模，团队筛去成绩不足的轨迹，让 Qwen3.6-35B-A3B 学习留下的做法。<a href="https://arxiv.org/html/2610.22344v1#A3.T7">论文附录</a>还列出来自 MLE-Dojo 的 134 项任务，并说明排除了与 MLE-Bench 重叠的比赛。</p>
+<p>随后，团队把长记录切成一个个包含模型修改和后续评估的窗口。窗口化交互强化学习 WIRL 同时利用两个信号。一项看当前成绩有没有达到历史榜单对应的奖牌线，另一项看相邻两轮之间进步还是退步。两者可以给出相反方向的反馈。还没拿牌但显著进步的一步，与勉强保住奖牌却比上一轮更差的一步，模型能从中学到不同的东西。</p>
+<p><a href="https://arxiv.org/html/2610.22344v1#S5.T1">论文表 1</a>使用 MLE-Bench Lite 的 22 个历史竞赛任务。下表给的是达到任一奖牌标准的比率，衡量成绩能否达到当年的门槛。通用环境一列按论文标明具体工具，前沿模型并非全都运行在 Claude Code 中。</p>
+<div class="table-scroll compact" role="region" tabindex="0" aria-label="表格 7"><table>
+<thead>
+<tr>
+<th>模型</th>
+<th style="text-align:right">统一使用 MLExpert 环境</th>
+<th>通用编程环境</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Qwen3.6-35B-A3B 基座</td>
+<td style="text-align:right">37.9%</td>
+<td>Claude Code 42.4%</td>
+</tr>
+<tr>
+<td>Ornith-1.5-35B-A3B</td>
+<td style="text-align:right">39.4%</td>
+<td>Claude Code 47.0%</td>
+</tr>
+<tr>
+<td>MLExpert</td>
+<td style="text-align:right">72.7%</td>
+<td>Claude Code 69.7%</td>
+</tr>
+<tr>
+<td>GPT-5.5 xhigh</td>
+<td style="text-align:right">72.7%</td>
+<td>Codex 68.2%</td>
+</tr>
+<tr>
+<td>Kimi-K3</td>
+<td style="text-align:right">72.7%</td>
+<td>Claude Code 72.7%</td>
+</tr>
+<tr>
+<td>GLM-5.3</td>
+<td style="text-align:right">72.7%</td>
+<td>Claude Code 77.3%</td>
+</tr>
+<tr>
+<td>GPT-5.6 Sol</td>
+<td style="text-align:right">77.3%</td>
+<td>Codex 72.7%</td>
+</tr>
+</tbody>
+</table>
+</div><p>编辑部关注的是，换到通用编程环境后，MLExpert 相对同尺寸基座仍保留明显优势。要看训练的贡献，<a href="https://arxiv.org/html/2610.22344v1#S5.T4">论文表 3、4</a>给了更直接的对照。执行环境固定，基座 37.9%，通用智能体监督微调后 47.0%，再学机器学习工程轨迹达到 62.1%，加入 WIRL 后升至 72.7%。去掉趋势奖励则为 66.7%。</p>
+<p>编辑部把这项工作称为递归自我改进，其中最有意思的一步是，智能体读取上一次实验的结果，决定下次尝试什么，从而影响自己随后能学到的经验。任务筛选、奖牌标准与训练方法仍由研究团队设定。对上文的 <a href="#seed">SEED</a> 而言，执行结果决定哪一版预取器留下来。MLExpert 又往前走了一步，让过程中的改动和得分进入模型训练。<a href="https://huggingface.co/InternScience/MLExpert">MLExpert 模型和代码</a>采用 Apache 2.0 许可。</p>
+
+    </article>
+  </main>
+  <footer class="footer">
+    <div class="wrap">
+      <span>处理器架构与矢量设计周刊</span>
+      <a href="/weekly/">往期周刊 <span aria-hidden="true">↗</span></a>
+    </div>
+  </footer>
+  <script>
+    const query = document.getElementById('appendix-query');
+    const status = document.getElementById('appendix-status');
+    if (query && status) {
+      const search = document.getElementById('appendix-search');
+      const entries = Array.from(search.closest('details').querySelectorAll('li'));
+      search.hidden = false;
+      query.addEventListener('input', () => {
+        const term = query.value.trim().toLowerCase();
+        let shown = 0;
+        for (const entry of entries) {
+          entry.hidden = !entry.textContent.toLowerCase().includes(term);
+          if (!entry.hidden) shown += 1;
+        }
+        status.textContent = term ? '找到 ' + shown + ' 条' : '';
+      });
+    }
+
+    const chapters = Array.from(document.querySelectorAll('.contents a[href^="#"]'))
+      .map(link => ({ link, section: document.getElementById(decodeURIComponent(link.hash.slice(1))) }))
+      .filter(chapter => chapter.section)
+      .sort((a,b) => a.section.compareDocumentPosition(b.section) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
+    if (chapters.length) {
+      let scheduled = false;
+      function highlightChapter() {
+        let active = chapters[0];
+        for (const chapter of chapters) {
+          if (chapter.section.getBoundingClientRect().top <= 135) active = chapter;
+        }
+        for (const chapter of chapters) {
+          if (chapter === active) chapter.link.setAttribute('aria-current', 'location');
+          else chapter.link.removeAttribute('aria-current');
+        }
+        scheduled = false;
+      }
+      window.addEventListener('scroll', () => {
+        if (scheduled) return;
+        scheduled = true;
+        requestAnimationFrame(highlightChapter);
+      }, { passive: true });
+      highlightChapter();
+    }
+    (() => {
+  for(const node of document.querySelectorAll('pre > code.language-flow')){
+    const lines=node.textContent.trim().split('\n').filter(Boolean);
+    if(lines.length<3)continue;
+    const figure=document.createElement('figure');
+    figure.className='flow';
+    const cap=document.createElement('figcaption');
+    cap.textContent=lines.shift();
+    const strip=document.createElement('div');
+    strip.className='steps';
+    const text=document.createElement('p');
+    text.setAttribute('aria-live','polite');
+    const buttons=[];
+    for(const line of lines){
+      const [name,...desc]=line.split('|');
+      const button=document.createElement('button');
+      button.textContent=name.trim();
+      button.type='button';
+      button.onclick=()=>{
+        for(const b of buttons)b.setAttribute('aria-pressed',String(button===b));
+        text.textContent=desc.join('|').trim();
+      };
+      buttons.push(button);strip.append(button);
+    }
+    figure.append(cap,strip,text);
+    node.parentElement.replaceWith(figure);
+    buttons[0].click();
+  }
+  for(const a of document.querySelectorAll('article h3[id]')){
+    const extra=document.createElement('a');
+    extra.className='permalink';extra.href='#'+a.id;extra.textContent='§';
+    extra.setAttribute('aria-label','定位到'+a.textContent);
+    a.append(extra);
+  }
+  function reveal(){
+    const node=document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if(!node)return;
+    const fold=node.closest('details');
+    if(fold){fold.open=true;node.scrollIntoView()}
+  }
+  reveal();window.addEventListener('hashchange',reveal);
+})();
+
+  </script>
+</body>
+</html>
