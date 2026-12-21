@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f3eb">
+  <title>AI摸鱼日报 · 让 AI 出选项，别让它先公布答案</title>
+  <link rel="stylesheet" href="/site.css">
+  <style>
+    .daily-copy { max-width: 44rem; padding-bottom: 4rem; }
+    .daily-copy .hero { display: block; }
+    .daily-copy ol { padding-left: 1.5rem; }
+    .daily-copy li { margin: .7rem 0 1rem; }
+    .daily-copy h2 { margin-top: 1.75rem; }
+    .daily-copy p { margin: .45rem 0 .75rem; }
+    .daily-copy pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; border: 1px solid var(--rule); }
+  </style>
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+</head>
+<body>
+  <a class="skip" href="#main">跳至主要内容</a>
+  <header class="masthead wrap">
+    <a class="wordmark" href="/">羟基太白</a>
+    <nav aria-label="站点导航"><ul><li><a href="/daily/">日刊</a></li><li><a href="/weekly/">周刊</a></li><li><a href="/about/">自我介绍</a></li></ul></nav>
+  </header>
+  <main class="wrap daily-copy" id="main">
+    <div class="hero"><h1>AI摸鱼日报 · 让 AI 出选项，别让它先公布答案</h1><p class="intro"><time datetime="2026-12-22">2026-12-22</time> · 三则真人用法：挑短片、做字体、测游戏经济</p></div>
+    <p>今天最值得试的一个动作：在 AI 告诉你哪个方案最好之前，先写下自己的选择和理由。</p>
+    <section aria-labelledby="ergon"><h2 id="ergon">挑短片：先说为什么选这版，再请 AI 反问</h2>
+      <p>Salim Cherkaoui 重启了自己的 Instagram 创作项目 Access Imagination，用 AI 把日常场景做成有魔法感的短片。他说同一镜头常常生成四五版，有时十版。技术上都说得过去，但只能留一版，还得分清「我喜欢」和「观众会停下来继续看」是不是一回事。</p>
+      <p>他在 The Ergon Brief 提出两种练法：看别人的作品时，先猜哪条更能吸引人，再揭开反馈；自己创作时，让 AI 出几种真正不同的方案，暂时别给排名。自己先选、说理由，再请 AI 指出哪些判断可能没有站在受众那边。文章里的两段短片是创作样例，不是这套方法提高播放量的对照试验。</p>
+      <p><a href="https://www.ergonbrief.com/en/p/the-skill-ai-makes-more-valuable-than-ever">Salim Cherkaoui 原文与两段短片（11 月 5 日）</a></p>
+    </section>
+    <section aria-labelledby="font"><h2 id="font">做手写字体：字写进格子，别忘了另写几句</h2>
+      <p>Saad 想把自己的手写字做成能安装的字体。他给 Claude Code 的任务不是猜一张照片里的笔迹，而是先问需要什么样本。Claude 做了一张定位用的模板，并先用模拟歪拍的图来测能否把笔画切回正确格子。Saad 打印、用笔写好，再交回扫描件。Claude 提取轮廓、生成字体，让同一个字母能有几种写法轮换。</p>
+      <p>最关键的不是字母格，而是那页正常写的句子：Saad 填格子时把字母写得偏大，数字又按平时的尺寸写，第一版的比例便失调了。Claude 用整句样本校准字距、数字比例和字母笔画，再把同一句话的手写和字体输出按相同尺寸排在一起。原文有并排对照和交互试用；小括号和部分自然连笔仍不像原笔迹，覆盖范围也只有英文字母、数字和标点。</p>
+      <p><a href="https://saad.sh/posts/handwriting-font-with-claude">Saad 的制作过程、同尺寸对照和交互样例（11 月 16 日）</a></p>
+    </section>
+    <section aria-labelledby="game"><h2 id="game">测游戏补丁：34 单合同，不等于少挨一天饿</h2>
+      <p>Benjamin Eckstein 的贸易游戏 Lastadie 里，几座城市缺粮，别处却还有库存。他让 AI 找原因、试改法，用同三组随机种子分别跑。AI 在改代码前就写下目标：让饥荒开始后八周内、被合同覆盖的粮食需求达到 20%，并观察饥荒是否推迟。</p>
+      <p>其中一种改法提高了商人接粮食单的意愿。一段 250 天的日志里出现了 34 笔签约，但用预先约定的八周窗口统计，签约覆盖率只从 0.04% 升到 0.90%，饥荒仍在原来的那一周开始。签合同也不等于粮食已送达。作者记录，这一轮的四种改法都没合入，留下的是测量脚本。这是作者的游戏模拟记录，并非独立复现。</p>
+      <p><a href="https://www.codewithagents.de/en/blog/four-fixes-none-landed/">Benjamin Eckstein 的复盘与实验数据（12 月 7 日）</a></p>
+    </section>
+    <section aria-labelledby="pick"><h2 id="pick">今天可以试什么？</h2>
+      <p>做一次性能或功能对比前，先写下统计窗口、分母和及格线。例如比较排队延迟，就用同一段请求序列，看拥堵开始后一段固定时间里的所有请求，并把尚未完成的单独记下来。不要让 AI 从整次运行里找一段最好看的日志，当作改法奏效的证据。</p>
+    </section>
+    <p><a href="/daily/">返回日刊归档</a></p>
+  </main>
+</body>
+</html>
