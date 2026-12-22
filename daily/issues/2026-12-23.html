@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f3eb">
+  <title>AI摸鱼日报 · 把经验交给 AI，别只交提示词</title>
+  <link rel="stylesheet" href="/site.css">
+  <style>
+    .daily-copy { max-width: 44rem; padding-bottom: 4rem; }
+    .daily-copy .hero { display: block; }
+    .daily-copy ol { padding-left: 1.5rem; }
+    .daily-copy li { margin: .7rem 0 1rem; }
+    .daily-copy h2 { margin-top: 1.75rem; }
+    .daily-copy p { margin: .45rem 0 .75rem; }
+    .daily-copy pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; border: 1px solid var(--rule); }
+    .adventure details { margin: .8rem 0; border: 1px solid var(--rule); border-radius: .4rem; padding: .8rem 1rem; }
+    .adventure summary { cursor: pointer; font-weight: 600; }
+    .adventure h3 { margin-top: 1.4rem; }
+    .daily-copy th, .daily-copy td { border-bottom: 1px solid var(--rule); padding: .4rem; }
+  </style>
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+</head>
+<body>
+  <a class="skip" href="#main">跳至主要内容</a>
+  <header class="masthead wrap">
+    <a class="wordmark" href="/">羟基太白</a>
+    <nav aria-label="站点导航"><ul><li><a href="/daily/">日刊</a></li><li><a href="/weekly/">周刊</a></li><li><a href="/about/">自我介绍</a></li></ul></nav>
+  </header>
+  <main class="wrap daily-copy" id="main">
+    <div class="hero"><h1>AI摸鱼日报 · 把经验交给 AI，别只交提示词</h1><p class="intro"><time datetime="2026-12-23">2026-12-23</time> · 六则 AI 用法与趣事 · 认知探险第 1 期</p></div>
+    <p>今天既有硬核的 GPU 实验，也有电商运营、学习游戏、建筑设计、个人知识库和纸杯机器人。每种场景都有一个值得借鉴的具体做法。</p>
+    <section aria-labelledby="gpu"><h2 id="gpu">01｜同样 106 道题，换块卡，AI 的排名反了</h2>
+      <p>IBM Research 的 SWE-kernel-bench 团队从开源项目的已合并优化改动中寻找题目，将优化前的代码交给 AI，并提供有限次数的 GPU 测试与性能分析反馈；真正被项目接受的优化和完整版测试不交给 AI。</p>
+      <table style="width:100%;border-collapse:collapse;text-align:left"><caption>同一组兼容两种 GPU 的 106 道题，通过率（有 GPU 工具）</caption><thead><tr><th scope="col">系统</th><th scope="col">H100</th><th scope="col">A100</th></tr></thead><tbody><tr><th scope="row">Claude Opus 5 + Claude Code</th><td>58%</td><td>48%</td></tr><tr><th scope="row">GPT-5.6 Sol + Codex</th><td>39%</td><td>63%</td></tr></tbody></table>
+      <p>通过的定义是结果正确，而且在目标 GPU 上的测试负载中，性能至少达到已接受的优化实现（按几何平均计算）。每种卡分别生成解法；这是同题的模型与工具组合对比，不是把同一份二进制从一块卡搬到另一块卡，也不是 AMD 对 NVIDIA 的排名。</p>
+      <p><strong>可借鉴：</strong>评估 AI 做性能优化，固定任务与验收规则，把目标硬件写进结论，而不是用综合代码分数代替。<a href="https://arxiv.org/html/2612.21630v1#A3.SS11">12 月 14 日论文表 14</a> · <a href="https://github.com/IBM/swe-kernel-bench">公开题库和评测代码</a></p>
+    </section>
+    <section aria-labelledby="handoff"><h2 id="handoff">02｜九套提示词交给同事，为什么还做不出同样的页面？</h2>
+      <p>KAUCHE 电商运营 iino 把每日商品页拆成选品、文案、Figma 设计、发布与价格链接检查等环节。她让 Claude Code 处理有规则的环节，人保留选品和最终确认。交接时给同事九套提示词，问题却来了：同事的 AI 不知道她过去遇到过什么错误，而且商品数量变了，手册有时没有更新。</p>
+      <p>她的办法不是再写一份长长的注意事项，而是把每项踩坑经验放入发生问题的那一步，规则每次修改都同步手册。她把实际操作录下来给工程师 yoda 看，后者补齐 Figma 链接到页面的 Skill 和内部发布功能。整套流程调整后，作者报告每日剩余人工工作约 10 分钟。这是团队工作流与工程改造的共同结果，并非单独更换模型的收益。</p>
+      <p><strong>可借鉴：</strong>交接自己打磨过的 AI 流程，不要只有最终 Prompt，要一起交付具体例外、现行规则和实际演示。<a href="https://note.com/y_iino/n/n9add93165b4f">iino 的 12 月 17 日原文</a></p>
+    </section>
+    <section aria-labelledby="learn"><h2 id="learn">03｜让 AI 把知识做成游戏，而不是知识问答</h2>
+      <p>香港大学 HKUDS 的 Game-Anything 是可配合 Codex、Claude Code 等使用的开源项目。一个示例把排序算法变成仓库机器人的任务：选择算法、比较货物，每次比较耗掉一些电量，玩家因而需要在不同输入条件下选择合适策略。</p>
+      <p>作者的工作流先确定学习内容、核心动作与规则来源，再生成可玩的初版；让新人自己试前两分钟、试玩整局并反馈，之后检查可玩性与知识规则是否影响结果。如果删除一个声称决定胜负的知识规则，游戏还可以照样通关，它就可能没有真正教到那个知识点。项目页面当前有约 9,000 星和 22 个浏览器游戏；这不等于已有独立教学效果评估。</p>
+      <p><strong>可借鉴：</strong>学习游戏不一定要用答题弹窗，把概念变成选择的代价或结果，才有机会在玩中练习。<a href="https://github.com/HKUDS/Game-Anything/">仓库与具体规则</a> · <a href="https://agx.cool/">游戏体验入口</a></p>
+    </section>
+    <section aria-labelledby="revit"><h2 id="revit">04｜Claude 在 Revit 里设计七套公寓</h2>
+      <p>视频作者 renderdrop 用 Claude Code 和 MCP 对接 Revit，给它一份虚构地块与规划要求，让 AI 建模、做楼梯、曲墙和幕墙，最后生成一套 16 页图纸。作者描述中特别值得留意的是两个评审动作：开一个新会话根据原规划要求盲审，以及在第二部分开始前故意放入三个错误，观察 AI 能否发现。</p>
+      <p>这不是实际客户工程或取得规划部门审批的证据；视频作者也说明统计人工操作时仅算无法通过代码完成的步骤。这里不把演示当作无人设计或三处错误全部发现的证据。</p>
+      <p><strong>值得看：</strong><a href="https://www.youtube.com/watch?v=VoClKdwLrTk&amp;t=531s">08:51 独立盲审</a>、<a href="https://www.youtube.com/watch?v=VoClKdwLrTk&amp;t=904s">15:04 埋错检查</a>（12 月 16 日）。</p>
+    </section>
+    <section aria-labelledby="wiki"><h2 id="wiki">05｜知识库检查全绿，为什么还丢了整章？</h2>
+      <p>胡九思参照 Karpathy 的 LLM Wiki 思路，让 AI 把会议、教程等原料编成互相链接的 Markdown 条目。作者报告不到两个月积累 3,116 条目、885 篇原料。早期脚本能检查每份原料是否被引用，但他逐节对照时发现有整章内容没有进入知识库。</p>
+      <p>他把验收粒度从文件改成章节：先安排每一节要进入哪个条目；写完逐项核对，有意不收录也写明原因。另一处收获是把 AI 写的知识库与自己审读过的个人思考笔记分开，不把模型的整理结果当成已经掌握的知识。</p>
+      <p><strong>今日推荐：</strong>处理长文、论文或规范时，可以先建立一张目录到产物的映射表，再查每一节，不把引用齐全误当作信息齐全。<a href="https://sspai.com/post/118836">少数派原文，11 月 11 日</a></p>
+    </section>
+    <section aria-labelledby="robot"><h2 id="robot">06｜摸鱼旧闻：纸杯加手机，就有了一个会说话的机器人</h2>
+      <p>开发者 Mario Zechner 五月从 10 欧元的遥控玩具出发改造机器人 Pipi。他先让编码 Agent 写单页网页验证电机控制，再组合语音和视觉能力。手机承担声音、摄像头及部分工具调用，笔记本运行模型和 Agent。卡在外壳造型时，妻子想到用纸杯解决安装问题。</p>
+      <p>第一次带它出去，六个孩子围着同时说话，语音系统有些招架不住；换到安静场地、大家轮流说话，便能让它讲故事、猜谜和观察物品。作者还在后续完善语音流程。10 欧元只是原玩具价格，不包含其他设备。</p>
+      <p><a href="https://mariozechner.at/posts/2026-05-30-shitty-robot/">5 月 30 日制作记录与照片</a> · <a href="https://github.com/badlogic/pibot">项目源码</a></p>
+    </section>
+    <hr>
+    <section class="adventure" aria-labelledby="adventure"><h2 id="adventure">认知探险 #1｜把海星移走以后</h2>
+      <p class="intro">今天不聊 AI，去海边做一道关于生态学的推理题。</p>
+      <p>1963 年，生态学家 Robert T. Paine 在美国华盛顿州的马考湾选择了两段相邻的岩石潮间带。他持续移走其中一段的捕食性海星，另一段则不干预。海星会捕食岩石上生活的其他动物。</p>
+      <p><strong>先做一个判断：</strong>过了一段时间，你觉得哪段海岸上的物种种类更多？有海星，还是没有海星？先选一个，并尝试解释理由。</p>
+      <details><summary>卡住了？看一个提示</summary><p>没被吃掉的生物，也要有地方住。岩石上的空间不是无限的。</p></details>
+      <details><summary>想好了再展开：实验结果与背后的原理</summary>
+        <h3>第一层：为什么少了一个捕食者，反而少了更多物种？</h3>
+        <p>Paine 1966 年的论文记载，在去掉海星的实验区，研究所计的物种从 15 种减少到 8 种；相邻对照区的面貌没有明显变化。最先占据许多空间的是藤壶，后来快速生长的贻贝和鹅颈藤壶又挤走部分生物。一些藻类缺乏附着空间而消失，一些动物也因空间和食物不足而离开。</p>
+        <p>想象一条狭窄的街，摊位有限。一家卖得特别好的店不仅扩大自己，还不断占据邻居腾出的铺面。如果有某种力量让这家强者不能无止境扩张，弱小的店也能留下。海星的捕食作用会压制强势的空间竞争者，从而间接让其他生物获得机会。</p>
+        <p>关键不是海星直接帮助了谁，而是<strong>它改变了其他生物之间的竞争关系</strong>。生态学中，某些物种对群落的影响可以远远超过它们在数量或生物量上的占比；这类思路后来发展成关键种等概念。不过，不是所有生态系统移去捕食者都会这样变化。</p>
+        <h3>第二层：同一个实验，为什么有人说它反而增加了多样性？</h3>
+        <p>半个世纪后，Kevin Lafferty 和 Tom Suchanek 重新讨论这个实验。他们指出，贻贝占据裸露岩石，的确可能排挤许多附着于原岩面的生物；然而贻贝叠起来形成的贝床本身又创造了立体的栖息空间，贝壳间隙和表面可以让很多其他物种生活。相关生态研究记录了三百多种与贻贝床相关的物种。Paine 原文也明确说明，当时没有测量这种底质变化伴随的小型动物群变化。</p>
+        <p>因此，后来的研究者认为，若把考察对象扩展到整个群落，移走海星对多样性的影响可能与经典解读相反。这里不能把三百多个物种直接加到原实验的 8 种上：它们不是对同一实验小区域同时进行的两套计数。</p>
+        <p>回到街道类比：十个独立店铺变成一座市场，原有沿街店铺的种类可能变少，但市场里又出现了许多小摊。两个人，一个调查地面沿街的店，一个数市场内部的经营类别，都可能报告正确的数字，却得出看似矛盾的结论。前提是他们说明自己的测量边界。</p>
+        <h3>今天真正想掌握的一个思维工具</h3>
+        <p><strong>判断间接效应的时候，先弄清楚究竟在统计什么。</strong>在一个有相互作用的系统里，某个改变可以压制一类竞争者、释放另一类生物的空间，也可能创造新空间。用单个指标判断“变好了还是变坏了”之前，明确对象、空间层次和观察尺度，再问这些关系如何作用。</p>
+        <p>证据：<a href="https://uvic470ecology.weebly.com/uploads/1/2/4/4/12445281/paine1966.pdf#page=7">Paine，1966 年原论文，印刷页码 70–71</a>；<a href="https://www.usgs.gov/publications/revisiting-paines-1966-sea-star-removal-experiment-most-cited-empirical-article">Lafferty 与 Suchanek，2016 年重新评估</a>。</p>
+      </details>
+      <h3>探险挑战：把这个思路带到别的地方</h3>
+      <ol><li>如果调查只数直接附着在岩石上的物种，会漏掉哪些生物？</li><li>假设另一个海岸的贻贝主要受海浪影响，而不是海星捕食。你会观察什么，来决定移走海星还会不会出现相似变化？</li><li>假设一条街原来有十家小店，后来被一座有二十个摊位的市场替代。请提出两种不同而合理的“多样性”指标，并说明要看到哪些数据才愿意判断改造成功。</li></ol>
+      <p>无需背诵名词。试着说出你如何推理，以及什么证据会让你改变想法。</p>
+    </section>
+    <p><a href="/daily/">返回日刊归档</a></p>
+  </main>
+</body>
+</html>
