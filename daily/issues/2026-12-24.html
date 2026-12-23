@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f3eb">
+  <title>AI摸鱼日报 · 让 AI 不断试验，却不丢掉最好的结果</title>
+  <link rel="stylesheet" href="/site.css">
+  <style>
+    .daily-copy { max-width: 44rem; padding-bottom: 4rem; }
+    .daily-copy .hero { display: block; }
+    .daily-copy ol { padding-left: 1.5rem; }
+    .daily-copy li { margin: .7rem 0 1rem; }
+    .daily-copy h2 { margin-top: 1.75rem; }
+    .daily-copy p { margin: .45rem 0 .75rem; }
+    .daily-copy pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; border: 1px solid var(--rule); }
+    .adventure details { margin: .8rem 0; border: 1px solid var(--rule); border-radius: .4rem; padding: .8rem 1rem; }
+    .adventure summary { cursor: pointer; font-weight: 600; }
+    .adventure h3 { margin-top: 1.4rem; }
+    .daily-copy th, .daily-copy td { border-bottom: 1px solid var(--rule); padding: .4rem; }
+  </style>
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+</head>
+<body>
+  <a class="skip" href="#main">跳至主要内容</a>
+  <header class="masthead wrap">
+    <a class="wordmark" href="/">羟基太白</a>
+    <nav aria-label="站点导航"><ul><li><a href="/daily/">日刊</a></li><li><a href="/weekly/">周刊</a></li><li><a href="/about/">自我介绍</a></li></ul></nav>
+  </header>
+  <main class="wrap daily-copy" id="main">
+
+    <div class="hero"><h1>AI摸鱼日报 · 让 AI 不断试验，却不丢掉最好的结果</h1><p class="intro"><time datetime="2026-12-24">2026-12-24</time> · 七则 AI 用法与趣事 · 认知探险第 2 期</p></div>
+    <p>今天从国产芯片设计到生活小工具，既有 AI 探索设计空间的实例，也有怎样给它可核实的目标、如何避免无效反复的具体办法。</p>
+    <section aria-labelledby="minimax"><h2 id="minimax">01｜给 M4 一份架构规格，让它调用七款 EDA 工具</h2>
+      <p>MiniMax 与华大九天、中科院计算所 ChipGPT 团队把稀疏注意力算法做成专用硬件。这里最值得认真读的是分工：ChipGPT 团队完成架构探索、性能评估和硬件规格，M4 获得论文和架构规格后，用 MiniMax Code 生成 RTL、测试程序及工具脚本，并根据专业 EDA 提供的验证与时序反馈反复修改。</p>
+      <p>12 月 22 日的官方报告披露，55nm 工艺的物理设计包含约 427.5 万逻辑门，计入存储宏的总等效门数约 740.6 万，版图面积 12.05 平方毫米。另在两类 FPGA 平台上，项目团队报告 100 MHz 下 4,920 万组测试激励和参考输出逐比特一致，32K 上下文的一层计算用时 136 微秒；还让 FPGA 与 GPU 协同跑通 H3 视频模型的一部分注意力计算。物理设计指标、FPGA 实测不是同一类数据，也还没有最终流片签核。</p>
+      <p>另一个值得琢磨的发现：在其模拟电路对照实验中，补设计手册或决策树的收益只有几个百分点；提供去掉参数值的参考电路拓扑，收益接近 20 个百分点。这是该团队在明确电路任务下的自报结果，不是通用 AI 编程规律。</p>
+      <p><strong>可借鉴：</strong>给 AI 可操作的设计规格、已有可复用结构和确定性工具的反馈，再分别验收逻辑功能、时序和物理约束。<a href="https://www.minimax.io/blog/eda-chip-design">MiniMax 12 月 22 日官方报告与演示</a>。</p>
+    </section>
+    <section aria-labelledby="verima"><h2 id="verima">02｜AI 改 RTL 时，别让失败的修复覆盖最好的版本</h2>
+      <p>Yuxin Zhao 等人提出 VeriMA。它不只把仿真失败日志丢给编码 Agent，而是让诊断环节从波形找到具体不一致，生成关联 RTL 的假设，再由修复环节尝试补丁；另存本次调试状态、该任务的失败尝试和跨任务经验。</p>
+      <p>论文图 6 给出一个串行接收状态机例子。110ps 时参考 done=1，生成的 RTL 仍在 DATA 状态、bit_count=7、done=0。试改有时让不一致计数从 70 增至 124，或由 58 增至 84；系统拒绝这些候选，保留 70→58→38 的改进。图中的 38 并非零，不能当作这个例子已经全部修好。</p>
+      <p>在 RealBench 作者的同一骨干模型对照中，DeepSeek-V4-Flash 直接生成的功能通过率为 10.0%，配套 Toolkit 为 31.7%；这是论文作者报告的模块级生成与修复评测，不是处理器级调试排名，也不是 PPA 验证。</p>
+      <p><strong>可借鉴：</strong>每次修复保存改动、触发证据和回归结果，变差就退回最佳已测版本；不要把“上一版”自动当作“最好版本”。<a href="https://arxiv.org/html/2612.23601v1#S4.SS4">12 月 15 日论文图 6</a> · <a href="https://github.com/yuxinzhao439-afk/verima-toolkit">Toolkit 代码</a>。</p>
+    </section>
+    <section aria-labelledby="roadmap"><h2 id="roadmap">03｜Claude Code 创始人为什么放弃半年路线图？</h2>
+      <p>Boris Cherny 在 12 月 21 日的文章里回顾自己团队：最初的一份半年计划用四到六个月完成，第二份只要两三个月，随后缩到一个月。他认为继续提前安排长清单越来越没有意义，于是把重点转向共同确认目标和方法、快速迭代，并让个人和小组负责具体实现路径。产品问题、系统设计和如何核验假设仍要先想清楚，随后才委托 Claude 执行。</p>
+      <p>他同时承认大型基础设施和跨团队协调仍可能耗时数月；这不意味着所有团队都应该取消中长期规划。<strong>可借鉴：</strong>当执行变快时，重新找瓶颈；计划可以更多写目标、限制与验证标准，而不是细排很久以后的具体实现。<a href="https://borischerny.com/ai/2026/12/21/software-singularity.html">Cherny 本人的文章</a>（这是团队内部经验和判断）。</p>
+    </section>
+    <section aria-labelledby="miniapp"><h2 id="miniapp">04｜不租服务器，把纸质课表做成可打印的小程序</h2>
+      <p>赵晗用 AI 编程和微信云开发制作个人小程序。一个功能是拍下学校的纸质课表，整理老师、课程、教室等内容，导出卡通风格的 A4 图。初版识别有漏项，他提出让 AI 把本地 OCR 与云开发内的视觉模型组合：难认的格子由模型补充，不确定的仍用问号标出，交给人核对。</p>
+      <p>这比直接让 AI 凭图片生成一张漂亮的新课表更可控，因为真正使用的是可编辑的结构化课程内容。作者称首个小程序已正式上线，并探索第二个错题本；具体免费额度和后续费用仍要按平台政策与使用量核算。</p>
+      <p><a href="https://www.woshipm.com/ai/6510952.html">12 月 16 日赵晗的完整制作复盘</a>，第二节第 2 个例子。</p>
+    </section>
+    <section aria-labelledby="layout"><h2 id="layout">05｜让 Claude Code 数清楚手机网页里不该断开的词</h2>
+      <p>日本网页运营たっきー发现，一张招聘页面在电脑上很漂亮，换手机宽度就会出现不自然的断句。他先写下规则：短句不能切断词组，末行不应孤零零留一两个字，数字和单位不应分行；长正文则有更宽松的规则。</p>
+      <p>Claude Code 用无头 Chrome 在 320–430px 的九种宽度记录逐字换行位置，再用 BudouX 的分词结果判断。作者报告新款 iOS 条件下异常从 104 处降至 13 处，并保留人的原话，必要时人工处理误判。这里统计的是作者定义的异常，浏览器模拟也不等于真实设备覆盖。</p>
+      <p><strong>可借鉴：</strong>遇到“看起来不对劲”的设计要求，先翻译为可计数的规则和输入条件，然后在修复前后用相同条件复测。<a href="https://note.com/tackey123/n/n7a6ef39aa14e">12 月 18 日原始分享</a>。</p>
+    </section>
+    <section aria-labelledby="film"><h2 id="film">06｜用自己的旁白当 AI 科普动画的时钟</h2>
+      <p>研究者 Alessandro Berti 为比萨的一次科普展览做了 90 秒量子计算机模型介绍。他先和 Claude 讨论镜头、形成 Markdown 分镜，回到桌面把计划交给 Claude Code，通过 MCP 连接 Blender 中的真实模型。AI 可以看到构件位置，测量空隙并判断动画中的移动部件会不会碰到支架。</p>
+      <p>他不喜欢初版合成旁白，就自己一口气录了旁白，口误时重说该句再接着录。Claude 用 FFmpeg 选出有效段落，Berti 听过后，再让动画配合真实录音的时点。这样构件出现的时刻可以对应上介绍它的字词。<strong>可借鉴：</strong>有几何或节奏要求的生成任务，给 AI 可测量的实体模型和时间轴，不只给一段自然语言想象。</p>
+      <p><a href="https://itnext.io/the-ai-moments-that-changed-how-i-work-56abf1d86c6b">11 月 30 日完整实践复盘</a>，其中制作视频一节有图和成品入口。</p>
+    </section>
+    <section aria-labelledby="toy"><h2 id="toy">07｜摸鱼趣事：用 AI 设计一个更安静的玩具车轮套</h2>
+      <p>Reddit 网友 fl4tdriven 原本不喜欢网上大量粗糙的 AI 生成内容。成为新手爸爸后，孩子的推行玩具车走在路上有些吵。他拿卡尺测量轮子，让 Claude 设计可 3D 打印的柔性 TPU 轮套，试印几次后晒出了装好轮套的粉色小车。原帖是本人体验，未报告量化噪声或耐久测试。</p>
+      <p><a href="https://www.reddit.com/r/ClaudeAI/comments/1yoaycy/claude_is_changing_my_mind_on_how_useful_ai_can_be/">原帖与照片</a>。</p>
+    </section>
+    <hr>
+    <section class="adventure" aria-labelledby="adventure"><h2 id="adventure">认知探险 #2｜一场三人竞赛</h2>
+      <p>今天尝试社会选择理论。先做一个真实选举规则的简化模型，不涉及对任何候选人的立场判断。</p>
+      <p>假设 100 人在三个方案之间投票，每个人都提交完整的偏好顺序。这是虚构数据：</p>
+      <table style="width:100%;border-collapse:collapse;text-align:left"><caption>三种投票偏好</caption><thead><tr><th scope="col">人数</th><th scope="col">第一志愿</th><th scope="col">第二志愿</th><th scope="col">第三志愿</th></tr></thead><tbody><tr><td>35</td><td>A</td><td>B</td><td>C</td></tr><tr><td>34</td><td>C</td><td>B</td><td>A</td></tr><tr><td>31</td><td>B</td><td>A</td><td>C</td></tr></tbody></table>
+      <p>规则：每轮看第一志愿票数；如果无人获得过半票数，就淘汰最少票的方案，把选它的人转到尚未淘汰的下一志愿，再重复。现在原本支持 C 的人中有 x 人改为 A ＞ C ＞ B，其他票不变。</p>
+      <p><strong>先判断：</strong>x=0 时哪个方案胜出？x=4 时呢？先试着手算，再往下看。如果只看一个方案的票数，会不会漏掉关键变量？</p>
+      <details><summary>卡住了？看个提示</summary><p>不要直接比较 A 改变前后的第一志愿票数。写出三者第一轮票数，再找谁先出局；第二轮才开始比较转移后的票。</p></details>
+      <details><summary>想好了再展开：真实案例及原理</summary>
+        <h3>一、2022 年阿拉斯加的三方竞争</h3>
+        <p>2022 年 8 月阿拉斯加的美国众议院特别选举采用排序投票的逐轮淘汰方式。官方认证结果中，Mary Peltola 第一轮得票 75,799，Sarah Palin 得 58,973，Nick Begich 得 53,810。三人均未过半，Begich 首先淘汰。其选票分别转给 Palin 27,053 票和 Peltola 15,467 票，其余不进入两人的最终计数。Peltola 最终以 91,266 对 86,026 获胜。</p>
+        <p>数学研究者 Adam Graham-Squire 与 David McCune 根据原始选票数据重建排序偏好，并提出一个<strong>反事实假设</strong>：原先只选 Palin 的 6,000 人改为第一选 Peltola、第二选 Palin。现实中并未进行这个改票实验。</p>
+        <table style="width:100%;border-collapse:collapse;text-align:left"><caption>第一轮：真实计数与论文反事实</caption><thead><tr><th scope="col">候选人</th><th scope="col">真实</th><th scope="col">假设</th></tr></thead><tbody><tr><th scope="row">Peltola</th><td>75,799</td><td>81,799</td></tr><tr><th scope="row">Palin</th><td>58,973</td><td>52,973</td></tr><tr><th scope="row">Begich</th><td>53,810</td><td>53,810</td></tr></tbody></table>
+        <p>注意这个变化：领先者不但没有丢票，反而多了 6,000 票，但首先出局的人变成 Palin。这让 Peltola 的最后一轮对手换成 Begich。论文重建的两两偏好中，原始选票有 87,859 人偏好 Begich 胜过 Peltola，79,451 人偏好 Peltola 胜过 Begich。假设中给 Peltola 增加 6,000 人，变为 85,451，还是低于 87,859，于是她会输掉最终比较。</p>
+        <h3>二、真正的数学概念：单调性</h3>
+        <p>我们通常期望，某个已经胜出的方案如果被一些人排得更靠前，且这些人对其他方案的相对偏好保持不变，它就不应因此败选。这个性质叫单调性（monotonicity）。逐轮淘汰的规则可能违反它，原因不在加减法错误，而是增加 A 的支持会改变谁先被淘汰，继而改变最后的竞争关系。</p>
+        <p>回到 100 人的模型：第一轮三者的票数可写成 A=35+x、B=31、C=34−x。把首轮淘汰者改变的边界找出来，再对两种可能的决赛分别列出转票后的不等式。这是一个分段问题，不能用一条“票越多越好”的直线或只计算最终票数来描述。</p>
+        <h3>三、为什么有意义？</h3>
+        <p>想象一个委员会筛选三种方案，规则规定先淘汰一个再从剩下两个中选。即使每个人表达真实偏好，程序仍可能对偏好变化作出违反直觉的响应。评估规则时，要先定义哪些性质是希望它满足的，然后用反例或证明检验。单调性失败并不证明存在计票舞弊，也不证明另一种规则必然在所有维度更好。</p>
+        <p>来源：<a href="https://www.elections.alaska.gov/results/22SSPG/RcvDetailedReport.pdf#page=2">官方实际计票报告第 2 页</a>；<a href="https://arxiv.org/pdf/2209.04764#page=3">Graham-Squire 与 McCune 的数学分析，第 3 页单调性反例</a>。</p>
+      </details>
+      <h3>探险挑战：不靠枚举</h3>
+      <ol>
+        <li>算出 x=0 和 x=4 时的胜者，以及每轮的票数。</li>
+        <li>对于整数 0≤x≤34，推导 A 原先赢、后来反而输的严格范围。排除平票（并思考在边界处还需要什么规则）。</li>
+        <li>把规则改成第一志愿 2 分、第二志愿 1 分、第三志愿 0 分，最高总分获胜（平分按预先固定、不随投票改变的顺序裁决）。在只提升 A、其他方案相对顺序不变的条件下，还会出现同样的反常现象吗？试着给出一般证明，而不仅是这 100 张票的计算。</li>
+      </ol>
+      <p>挑战答案暂不附上。能解释为什么两个规则不一样，比背下术语更重要。</p>
+    </section>
+    <p><a href="/daily/">返回日刊归档</a></p>
+  </main>
+</body>
+</html>
