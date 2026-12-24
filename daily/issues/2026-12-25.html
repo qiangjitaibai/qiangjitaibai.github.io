@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f3eb">
+  <title>AI摸鱼日报 · 让 AI 自己检查规则，按验收标准继续工作</title>
+  <link rel="stylesheet" href="/site.css">
+  <style>
+    .daily-copy { max-width: 44rem; padding-bottom: 4rem; }
+    .daily-copy .hero { display: block; }
+    .daily-copy ol { padding-left: 1.5rem; }
+    .daily-copy li { margin: .7rem 0 1rem; }
+    .daily-copy h2 { margin-top: 1.75rem; }
+    .daily-copy p { margin: .45rem 0 .75rem; }
+    .daily-copy pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; border: 1px solid var(--rule); }
+    .adventure details { margin: .8rem 0; border: 1px solid var(--rule); border-radius: .4rem; padding: .8rem 1rem; }
+    .adventure summary { cursor: pointer; font-weight: 600; }
+    .adventure h3 { margin-top: 1.4rem; }
+    .daily-copy th, .daily-copy td { border-bottom: 1px solid var(--rule); padding: .4rem; }
+  </style>
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+</head>
+<body>
+  <a class="skip" href="#main">跳至主要内容</a>
+  <header class="masthead wrap">
+    <a class="wordmark" href="/">羟基太白</a>
+    <nav aria-label="站点导航"><ul><li><a href="/daily/">日刊</a></li><li><a href="/weekly/">周刊</a></li><li><a href="/about/">自我介绍</a></li></ul></nav>
+  </header>
+  <main class="wrap daily-copy" id="main">
+
+    <div class="hero"><h1>AI摸鱼日报 · 让 AI 自己检查规则，按验收标准继续工作</h1><p class="intro"><time datetime="2026-12-25">2026-12-25</time> · 六则 AI 实操与趣事 · 认知探险第 3 期</p></div>
+    <p>今天不只是展示 AI 的成果，而是拆开它背后的工作方法。重点推荐两个检查项目规则的入口，以及怎样设置一个可持续执行、可独立验收的任务。</p>
+    <section aria-labelledby="harness"><h2 id="harness">01｜先让 Qoder 查查自己的工作环境：<code>/better-harness</code></h2>
+      <p>如果每一个任务都要重复提醒 AI 先看项目约定、运行测试、写好交付说明，问题可能不在模型，而在项目里的工作机制。Qoder 官方提供 Better Harness Skill，用来检查这些支持 AI 工作的环境与流程。</p>
+      <h3>怎么用</h3>
+      <ol>
+        <li>在 Qoder IDE 的 Editor 中打开目标项目，切换 Agent 模式。输入 <code>/better-harness</code>，确认建议项中的类型是 Skill；如果找不到，检查 Skills/Plugins 中的可用性。Qoder 独立客户端的官方说明另有 Extensions → Plugins → Better Harness（Qoder 发布）→ Install、Enable in task 的安装流程，具体入口以所用客户端为准。</li>
+        <li>先用一个小范围的正常工程问题发起只读检查，例如下方这段自拟示例。不要一开始就让它自动改完整套工程配置。</li>
+        <li>看报告中每个问题有没有文件、检查记录或实际缺失的证据，明确哪些内容没有被检查；再挑一个值得固定下来的问题单独修复、复测。</li>
+      </ol>
+      <pre>只检查当前项目的工作规则和验证流程：
+为什么 Agent 有时会漏掉交付前的检查？
+列出具体证据、缺少的机制、最小改进和验证方法。
+只给建议，不修改文件，不读取其他项目或历史会话。</pre>
+      <p>一个实用的分类：经常忘记的项目约定适合写成 Rule；需要重复执行的多步流程适合 Skill；必须稳定发生的检查更适合 Hook 或脚本。可作为交付门禁的检查仍应由独立测试或 CI 执行，不只依赖文字指令。看到 Skill 调用成功及可回查证据才算完成检查；这不是自动分析所有历史会话的保证。</p>
+      <h3>Claude Code 的另一个入口</h3>
+      <pre>/doctor prompt-audit</pre>
+      <p>官方文档说明，这个命令会检查项目与用户的指令、Skill、命令等配置，找出过期内容、相互冲突的规则以及引用不存在的文件或命令，并给出修改建议，不会自行替你应用调整。需要 Claude Code 2.1.283 或更新版本，且内置 <code>/claude-api</code> Skill 未被禁用。只想核查某个目录时，例如 <code>/doctor prompt-audit .claude/skills/deploy</code>。修改前保留原配置，修改后在新会话中观察是否还发生同类问题。</p>
+      <p><strong>来源：</strong><a href="https://docs.qoder.com/user-guide/knowledge-engine/better-harness">Qoder IDE 官方指南</a>；<a href="https://docs.qoder.com/qoder/better-harness">Qoder 客户端插件指南</a>；<a href="https://code.claude.com/docs/en/memory#audit-your-instruction-files">Claude Code 指令审计文档</a>。上述功能根据官方资料核实，未在各客户端实际安装测试。</p>
+    </section>
+    <section aria-labelledby="goal"><h2 id="goal">02｜用 <code>/goal</code> 让 Agent 持续推进，但先写清什么叫完成</h2>
+      <p>目标模式与一次普通提问的区别：如果任务有可检验的终点，Agent 可以继续修改、运行检查并根据结果迭代，而不是每完成一步都停下来等人再发一句“继续”。在路径不明确时，可以先用 Plan 讨论方案，再进入 Goal。</p>
+      <h3>Qoder：给持续执行设置上限</h3>
+      <pre>/goal 修复示例模块的失败测试，保持公开 API 不变；先复现失败，修改后运行原有测试，报告通过、失败和未执行的测试。--turns 20</pre>
+      <p>这是自拟的通用示例。CLI 的 <code>--turns 20</code> 设定本轮目标的交互轮数预算；到上限会暂停，并不意味着目标达成，也不是费用硬上限。用 <code>/goal status</code> 看状态、<code>/goal pause</code> 暂停、<code>/goal resume</code> 继续；官方参考注明，达到上限后再 resume 会给出额外 100 轮，并不是再次按 20 轮继续。进程异常结束后原 active 目标会在恢复时变成 paused。Goal 不改变原有工具权限。Qoder IDE 的 Editor 也有独立 Goal 功能及轮数上限设置。</p>
+      <h3>Codex：一个可以立即理解的官方验收例子</h3>
+      <p>Raj Pathak 与 Stefano Fabbri 在 OpenAI Cookbook 的 5 月 9 日教程里提供了一个用合成数据选结账服务配置的练习：要求 p95 延迟严格小于 120 毫秒，没有正确性测试失败，并选使用 worker 数量最少的配置。各配置的延迟由固定样本计算，不是真实服务器压测。</p>
+      <table style="width:100%;border-collapse:collapse;text-align:left"><caption>教程的固定练习数据</caption><thead><tr><th scope="col">Worker 数</th><th scope="col">p95</th><th scope="col">失败测试数</th></tr></thead><tbody><tr><td>2</td><td>120 ms</td><td>0</td></tr><tr><td>4</td><td>117 ms</td><td>0</td></tr><tr><td>6</td><td>112 ms</td><td>0</td></tr><tr><td>8</td><td>101 ms</td><td>1</td></tr></tbody></table>
+      <p>正确选择是 4：2 不满足严格阈值，6 虽通过但资源更多，8 最快却失败。官方练习在 Cookbook 仓库的 <code>examples/codex/goals</code> 目录中，<code>python3 checkout.py</code> 生成题目，按教程给 Codex 的 <code>/goal</code> 输入；再返回运行 <code>python3 checkout.py --check</code>，用脚本独立检查返回的五个数字（应为 4、120、117、112、101）。教程要求 Python 3.14。真实工作需更换为自己的受控测试，并核对版本与支持情况；不要因为一个示例成功便假定所有目标都能自主完成。</p>
+      <p><strong>可借鉴：</strong>写目标时同时写优化指标、不许变的行为、独立验证方法、失败或预算用尽时如何汇报。没有真实测试环境，就记录阻塞，不以模型的完成声明替代证据。</p>
+      <p><a href="https://docs.qoder.com/cli/goal-reference">Qoder CLI 命令参考</a> · <a href="https://docs.qoder.com/user-guide/editor/goal-driven">IDE Goal 指南</a> · <a href="https://developers.openai.com/cookbook/examples/codex/using_goals_in_codex">OpenAI 官方完整练习</a>。</p>
+    </section>
+    <section aria-labelledby="testcount"><h2 id="testcount">03｜让 AI 报告实际执行的测试数，不只看绿色的 “ok”</h2>
+      <p>浅水虾 11 月 9 日在自己的 Claude Code 实践复盘中介绍了分级委派：主模型负责方案和验收，小模型做实现、跑测试与阅读日志。其中一条非常值得独立采用：汇报通过时要有执行数量。如果返工两次仍不成功，他让主模型接手，避免子代理无限烧额度；这是作者的做法，不代表固定轮数对所有任务都有效。</p>
+      <p>这个规则有很具体的原因。Go 项目的官方测试夹具 <code>test_match_no_tests.txt</code> 包含一个有效测试，却使用了一个不会命中它的筛选表达式：</p>
+      <pre>go test -run ThisWillNotMatch standalone_test.go</pre>
+      <p>夹具规定输出符合 <code>ok ... [no tests to run]</code>。即使显示 ok，也不能把它当作运行了目标测试。这是 Go 官方的测试用例，不是文章作者使用 Go 的实例，也不是这里独立执行的结果。其他框架的行为可能不同，例如 pytest 默认没有收集到测试会返回退出码 5。</p>
+      <p>把下面的自拟规则加到项目的长期指令文件，适用于日常代码修改和回归检查：</p>
+      <pre>每次汇报验证时，给出：
+- 实际执行的命令与预期命中的测试名称；
+- 执行、通过、失败、跳过的数量；
+- 未执行的测试与未验证的范围。
+无测试执行或未命中目标测试，标为 NOT RUN。
+仅目标测试通过时，不得宣称全量回归通过。</pre>
+      <p>注意：光有非零数量仍可能跑错测试。验收时要核对测试名称和范围，优先读取机器产生的原始报告，而不是让模型凭记忆填写数字。</p>
+      <p><a href="https://qianshuixia.org/blog/claude-code-tips-for-site-builders/">浅水虾原始复盘</a> · <a href="https://go.dev/src/cmd/go/testdata/script/test_match_no_tests.txt">Go 官方反例</a> · <a href="https://docs.pytest.org/en/stable/reference/exit-codes.html">pytest 退出码参考</a>。</p>
+    </section>
+    <section aria-labelledby="blind"><h2 id="blind">04｜评估前后变化，先不让 AI 知道哪组是“之后”</h2>
+      <p>培训专家 Philippa Hardman 在 11 月 26 日介绍了一种工作行为评估方法。培训做完，大家常统计满意度，或者让 AI 比较培训前后的邮件、访谈和记录，容易得到一个迎合期望的结论。她让 AI 按照同一行为定义逐条识别与计数，而不是直接判断“培训有没有用”。</p>
+      <ol><li>经授权收集前后各十份记录，匿名化并去掉日期与能暴露组别的线索，用随机 ID 混合排列。自己保存分组表，不给 AI。</li><li>定义目标行为，提供一个算数的例子和一个不算数的例子。逐批输入三至五份记录，每批保持相同规则。</li><li>要求 AI 按 ID 输出行为出现次数、可出现的机会数、对应原句及位置；不会判断的单列。零次也保留。</li><li>人工抽查三份，恢复组别，若记录长短不同则比较发生率，而不是仅比较次数。</li></ol>
+      <p>例如检查一次教学训练后，讲师是否更多要求学员解释理由。先把“讲师要求解释理由”的识别标准固定，再让 AI 找实际发言。分组隐藏能减少模型根据已知标签调整判断的机会，但不代表消除了所有偏差；小样本前后对比也不等于证明培训造成变化。作者报告自己使用这种方法，文章未提供这个个人流程的独立效果测量。</p>
+      <p><a href="https://drphilippahardman.substack.com/p/how-i-ai-my-top-5-daily-ai-use-cases">Hardman 原文 Evaluation 一节，含原始提示词</a>。</p>
+    </section>
+    <section aria-labelledby="archive"><h2 id="archive">05｜给过去的内容做筛选，而非让 AI 替你决定删什么</h2>
+      <p>日本经营咨询顾问、作者村上アシシ在 12 月 22 日回顾自己的 Claude Code 使用经验。他原来的独立博客已经写了约 25 年，迁移到 note 时有 1,419 篇文章需要回顾。他用 Claude Code 逐篇评估打分，自己另选想保留的文章，最终迁移 565 篇。迁移所需文件自动生成；最终核对和发帖仍由本人负责。</p>
+      <p>借鉴时，可先在副本中让 AI 做一个保留候选清单，带上原始链接、分类、推荐理由和不确定性，再由本人决定去留。打分标准应由你明确，作者的公开段落没有披露评分细则，不把这些建议说成作者原本的步骤。</p>
+      <p>大量 AI 生成的文件也会让目录变乱。村上另外制定了文件应存放的位置，将进行中的文件、已完成的交付物和可重复使用的程序分开。这个工作目录约定可以直接变成项目 Rule，不需要每个会话重新解释，也不需要为了整理旧资料自动删除文件。</p>
+      <p><a href="https://note.com/4jpn/n/n5d67fd5980ad">原文公开部分的前两个案例</a>；后续六个案例在付费内容中，未读取、不作转述。</p>
+    </section>
+    <section aria-labelledby="ocean"><h2 id="ocean">06｜摸鱼趣事：先让十秒样片通过，再做四分多钟的深海电影</h2>
+      <p>12 月 23 日，Reddit 网友 pok1zy 分享了用 Opus 5.6 与 Claude Code 制作深海题材影片的经历。作者把叙事感受、约束和什么时候能停止交给目标模式，先调查深海生物、写剧本，再制作 Blender 中通过代码构建的场景。</p>
+      <p>全片制作之前，他要求一个没有参与过项目的 Agent 评审一段十秒样片；按作者说法，第七次才获得通过。全片首版又进行了五轮复评修正，最后形成四分多钟的作品。他仍觉得其中一片红色蠕虫看起来像游戏草地。19 小时是作者自报的用时，AI 的样片评审不等于真人评价，影片中的科学细节也没有在这里逐项验证。</p>
+      <p><strong>值得借鉴的小动作：</strong>对昂贵的大批生成任务，先做一个有代表性的样本，设置明确的验收门槛再进入全量，而不是直接让 Agent 交付整批成果。<a href="https://www.reddit.com/r/ClaudeAI/comments/1ys2yov/i_told_opus_56_to_take_me_to_the_bottom_of_the/">作者原帖及制作过程</a>。</p>
+    </section>
+    <hr>
+    <section class="adventure" aria-labelledby="adventure"><h2 id="adventure">认知探险 #3｜为什么涨价可能让一种保险方案消失？</h2>
+      <p>核心知识：一种商品的成本并不一定与购买者无关。保险的价格改变时，愿意购买的人也会改变；不同人的预期赔付不同，因而价格可能反过来改变成本。这种选择机制叫<strong>逆向选择</strong>。了解它能解释一些正常市场竞争却减少产品选择的现象。</p>
+      <h3>真实案例：哈佛大学的员工医保改革</h3>
+      <p>1995 年起，哈佛逐步调整医保补贴，给员工选择不同计划时的固定补贴额度更趋统一（不同收入和家庭类型仍有区别）。员工选较贵、就医选择较自由的 PPO 时，原先由雇主承担的那部分价格差更多转为自己负担。原来该方案占参保者约五分之一。</p>
+      <table style="width:100%;border-collapse:collapse;text-align:left"><caption>Cutler 与 Reber 研究中的事实</caption><thead><tr><th scope="col">时间</th><th scope="col">变化</th></tr></thead><tbody><tr><td>1994</td><td>PPO 参保占比约 20%</td></tr><tr><td>1995</td><td>开始改变补贴方式，PPO 出现亏损</td></tr><tr><td>1996</td><td>PPO 实际保费同比上涨约 16%；参保占比约 8%</td></tr><tr><td>1997</td><td>该 PPO 停止提供；仍有其他保险方案</td></tr></tbody></table>
+      <p>注意 16% 指 1996 年扣除价格水平变化的总保费涨幅，不是 1995 年一开始员工的自付差价变化。停止的是具体一种方案，不是员工失去所有保险。</p>
+      <h3>研究者怎样识别“谁退出”</h3>
+      <p>最关键的比较，是在后来退出者与留存者尚处于同一 PPO 时，回看他们 1995 年的医疗开支（研究对个人与家庭参保组合做了调整）：</p>
+      <ul><li><strong>后来退出：</strong>比平均开支低约 20%。</li><li><strong>后来留下：</strong>比平均开支高约 11%。</li></ul>
+      <p>这种比较不只看涨价后的平均费用，直接给出了原有参保群体发生非随机变化的证据。它支持选择机制的解释，但不是随机实验，无法仅凭这两个值排除需求行为、服务范围、价格等其他因素。</p>
+      <h3>更深一层：怎么设计补贴才不损害效率？</h3>
+      <p>假如保险公司每人收取相同保费，预计平均赔付成本决定它能否运营。低风险人退出时，即使每个人的疾病风险都没有变，留下来的平均成本也上升。这使下一轮涨价更可能发生。如果低风险群体对价格更敏感，就可能形成自我强化的退出机制。</p>
+      <p>但让雇主补偿所有实际医疗支出也有缺陷：保险公司节省一元成本，收益可能很小，于是减少了控制不必要费用的动力。Cutler 与 Reber 讨论了一种更精细的方法：根据年龄、既往状况等可观测因素预测参保群体的风险，并按预测风险调整不同方案的补贴。这叫风险调整。它希望竞争更多反映服务效率，而不是谁招到了更健康的客户。不过预测可能漏掉客户自己掌握的风险信息；而过多依据实际支出事后补偿，又可能削弱效率激励。现实设计需要在两端之间寻找平衡。</p>
+      <h3>反例：保险买得多的人不一定更容易出险</h3>
+      <p>Finkelstein 与 McGarry 2006 年的美国长期护理保险研究发现两种选择力量同时存在：认为自己将来更可能需要长期照护的人愿意投保；而对风险更谨慎、也更愿意买保险的人，后来使用护理服务的概率反而较低。两股力量可能抵消，数据总体上未呈现保险越多风险越高的关系。这不表示买保险会让人变健康，也不表示没有信息不对称。</p>
+      <p>实际判断：如果平均成本突然改变，不一定是个人成本发生了同样变化。应当追踪进入者、退出者与留存者的原始数据，分离群体构成、真实风险与经营效率。认清不同选择机制，才能决定是在补贴价格、改善效率，还是调整风险分担办法。</p>
+      <details><summary>可选深读：如何把这套方法迁移到其他市场？</summary><p>如果一种会员服务涨价后，剩下的会员平均使用次数提高，可以先比较涨价前后来退订与续订的用户使用量；再看同一批续订者涨价前后是否改变行为。第一项检查参与者的构成，第二项检查行为本身。两者都可能存在，并且仍需要控制同时发生的产品变化。一份新旧平均值无法识别各机制的贡献。</p></details>
+      <p>原始研究：<a href="https://elearning.uniroma1.it/pluginfile.php/969022/mod_resource/content/10/CulterReberQJE96.pdf#page=21">David Cutler、Sarah Reber，QJE 1998，表 II、IV 及第 452–453、461–463 页</a>；<a href="https://pubs.aeaweb.org/doi/abs/10.1257/aer.96.4.938">Amy Finkelstein、Kathleen McGarry，AER 2006</a>（<a href="https://users.nber.org/~afinkels/papers/Finkelstein_McGarry_February_2006.pdf">作者公开稿</a>）。</p>
+    </section>
+    <p><a href="/daily/">返回日刊归档</a></p>
+  </main>
+</body>
+</html>
