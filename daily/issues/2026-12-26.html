@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f3eb">
+  <title>AI摸鱼日报 · 从返工记录里学会更好地使用 AI</title>
+  <link rel="stylesheet" href="/site.css">
+  <style>
+    .daily-copy { max-width: 44rem; padding-bottom: 4rem; }
+    .daily-copy .hero { display: block; }
+    .daily-copy ol { padding-left: 1.5rem; }
+    .daily-copy li { margin: .7rem 0 1rem; }
+    .daily-copy h2 { margin-top: 1.75rem; }
+    .daily-copy p { margin: .45rem 0 .75rem; }
+    .daily-copy pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; border: 1px solid var(--rule); }
+    .adventure details { margin: .8rem 0; border: 1px solid var(--rule); border-radius: .4rem; padding: .8rem 1rem; }
+    .adventure summary { cursor: pointer; font-weight: 600; }
+    .adventure h3 { margin-top: 1.4rem; }
+    .daily-copy th, .daily-copy td { border-bottom: 1px solid var(--rule); padding: .4rem; }
+  </style>
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+</head>
+<body>
+  <a class="skip" href="#main">跳至主要内容</a>
+  <header class="masthead wrap">
+    <a class="wordmark" href="/">羟基太白</a>
+    <nav aria-label="站点导航"><ul><li><a href="/daily/">日刊</a></li><li><a href="/weekly/">周刊</a></li><li><a href="/about/">自我介绍</a></li></ul></nav>
+  </header>
+  <main class="wrap daily-copy" id="main">
+
+    <div class="hero"><h1>AI摸鱼日报 · 从返工记录里学会更好地使用 AI</h1><p class="intro"><time datetime="2026-12-26">2026-12-26</time> · 六则 AI 实操 · 认知探险第 4 期</p></div>
+    <p>一次任务做完，并不意味着已经学会如何更好地使用 Agent。今天从真实交互里的纠正、工程证据与验收边界入手，找几个能在下一次工作中改变操作的办法。</p>
+    <section aria-labelledby="coach"><h2 id="coach">01｜把每次纠正记下来，让下一次工作真的受益</h2>
+      <p>12 月 24 日，Nulab 会计早田（原文署名 keisukehayata）分享了半年的 Claude 合作经验。作者所在团队使用经公司允许的环境，不输入客户托付的数据。近两个月做月末结账时，早田与 Claude 各自计算和检查，再比对结果。有时 AI 发现人漏掉的差异，也有时 AI 自己出错。这个阶段还没有明显缩短结账时间；作者观察到能较早发现数字不一致。</p>
+      <p>最值得学习的是作者的记录结构。当前任务文档不断更新，过程日志只追加，另设独立的错误改进记录。每周让 Claude 回看改进日志，再修改工作规则或操作步骤。</p>
+      <pre>工作根目录/
+  CLAUDE.md        （长期规则）
+  改进日志.md       （具体错误和人的纠正）
+  项目/
+    项目状态.md     （当前目标、状态、待办）
+    过程日志.md     （追加决定以及理由）
+    参考资料/      （判断依据）</pre>
+      <p>这是根据作者公开的日语目录结构改写的中文示意。作者还规定开始工作前要确定目标产物、截止时间和最终批准人；Claude 给方案并执行，决策与审批由本人负责。</p>
+      <h3>怎么让日志成为真正的个人使用教练？</h3>
+      <p>以下是编辑建议，而非作者原始提示词。选一项已经完成的任务，找出第一处实际需要返工的动作，把原始要求与纠正对应起来：</p>
+      <pre>原任务：
+首次偏差（指向实际回复或动作）：
+我如何纠正：
+最终结果与仍未验证的部分：
+
+根据以上记录：
+1. 找出最早可以避免的返工点，说明依据。
+2. 区分缺少必要信息、忽略明确要求、正常验收和任务范围变化。
+3. 建议下次只改变一个动作，说明怎样观察是否改善。
+如果没有足够证据，直接说未发现。</pre>
+      <p>例如原要求明确不改文件，Agent 却直接写入；这并非用户必须再写一遍背景，真正需要检查的是只读约束是否得到执行。反之，如果初始要求没有指明权威输入版本，就先补这一项。不要把本来必需的人工复核当作返工，更不要用消息数量或总体评分假装衡量生产力。实际工作记录只能留在经授权的环境中。</p>
+      <p><a href="https://nulab.com/ja/blog/nulab/claude-partner-accounting/">早田的原始分享（含目录、规则及月次决算经验）</a>。</p>
+    </section>
+    <section aria-labelledby="pivot"><h2 id="pivot">02｜连续修复失利：先分清真正的要求与临时指定的做法</h2>
+      <p>Mitchell Hashimoto 在 2025 年 10 月 11 日公开了 Ghostty 自动更新提示功能的 Amp 会话。系统原生标签页挡住了窗口标题栏里的更新提示。他先简述症状，再提议调整布局约束，把标签条放到另一处，最后再尝试限制相对位置；这组四次尝试都未解决。</p>
+      <p>他同时自己研究，最终发现标题栏不是不可改变的需求：隐藏标题栏的用户本来就需要另一种提示方式。他改用内容区右下角的悬浮层，明确保留点击功能且不得改变终端内容尺寸。新的会话交付了主要功能，作者后来手动润色。不是原来的标题栏问题被修好，而是换一种方式满足需求；没有独立效率测量。</p>
+      <h3>怎么在自己的任务里应用</h3>
+      <p>如果接连尝试没有得到能区分原因的新证据，先暂停写代码。问：哪些性质必须保留，哪些仅是我给出的候选实现？如果原约束确实不可改变，就让 Agent 找一个能区分两个假设的观察结果，而不是擅自放松约束。能改变时再给出新方案，明确可验收的行为。这是从作者过程提炼的操作建议，不是他规定的固定重试次数。</p>
+      <h3>Qoder CLI：保留证据，再决定是否回退</h3>
+      <ul>
+        <li><code>/branch</code> 从当前会话分支，保留旧对话；并不等于创建一个隔离的 Git worktree。要避免旧假设影响判断，也可把简短证据交给新会话做只读分析。</li>
+        <li><code>/rewind</code> 打开回退预览，默认同时恢复对话与追踪的文件改动。可以仅回退对话（文件仍为当前状态）或仅回退文件（保留聊天）。Shell、手工及其他会话的改动不能保证被撤销。</li>
+      </ul>
+      <p>在切换前，记下失败方案、实际证据、没排除的假设。仔细看回退影响范围，再用 Git 状态和 diff 核对，而不是相信“回退成功”的文字。以上是 CLI 文档所描述的操作，并未在客户端实测；IDE 或独立应用入口不同。</p>
+      <p><a href="https://mitchellh.com/writing/non-trivial-vibing#facing-the-bug">完整原始复盘</a> · <a href="https://ampcode.com/threads/T-69675325-c5e3-497a-b692-0176744069e9">新方案的公开会话</a> · <a href="https://docs.qoder.com/zh/cli/sessions">Qoder 会话分支</a> · <a href="https://docs.qoder.com/zh/cli/undo-restore">回退范围说明</a>。</p>
+    </section>
+    <section aria-labelledby="spec"><h2 id="spec">03｜当原型和文档冲突，让 Agent 先写裁决表</h2>
+      <p>William Liu 在 10 月 4 日公开网站重建复盘。Claude Design 交付的原型本身就是可运行的 UI，但采用不适用于最终站点的示例数据和模拟行为。其 README 和原型还有 13 个相互冲突的地方。作者先明确优先顺序：自己批准的决定第一，README 第二；其余细节再参考设计 token、截图及原型样式。真实内容优先于示例。</p>
+      <table style="width:100%;border-collapse:collapse;text-align:left"><caption>原文裁决表的两个例子</caption><thead><tr><th>问题</th><th>README</th><th>原型</th><th>决定</th></tr></thead><tbody><tr><td>主页标题</td><td>52 px</td><td>74 px</td><td>52 px</td></tr><tr><td>三栏断点</td><td>640 px</td><td>900 px</td><td>640 px</td></tr></tbody></table>
+      <p>他还遇到一次读错 ZIP 文件的完整复盘：旧文件仅 96 KB，新文件 394 KB，旧文件没有中文版。之后通过文件大小和 SHA-256 区分权威输入（文件内容的指纹）。</p>
+      <p>所有构建门禁通过后，以原始设计再次核对仍发现 20 处差异，其中 6 处严重。原因之一是此前截图基准与站点自己过去的样子比，而不是与原始设计比。作者进行了九轮修正；后续用真实长度的文章截图又发现五处问题。以上是作者的公开自述，不代表模型的一般成功率。</p>
+      <p><strong>可以复制的流程：</strong>先问 Agent 列出每条相互冲突的来源、两种具体要求、拟选择及理由。仅对明确批准的条目更新规范；保持未决项。最终从运行结果回查独立的权威输入，别只通过 Agent 自己生成的检查。</p>
+      <p><a href="https://www.williamliu.ai/blog/claude-design-prototype-to-spec/">William Liu 原文、冲突图表及验收记录</a>。</p>
+    </section>
+    <section aria-labelledby="rex"><h2 id="rex">04｜Rex：等待结束、程序退出和测试完成是三回事</h2>
+      <p>Superlogical 的 Rex 提供可供脚本访问的多 pane 终端。它不只是显示多个 Agent；官方文档说明，可以根据实际 terminal block ID 等待任务。一个容易踩坑的细节是，等待程序与程序本身的退出状态可能相同。</p>
+      <pre>rex wait --for 10m "$block"
+# 1 可能是等待超时、子进程退出 1，或无法取得退出状态
+rex capture -b "$block" --trim</pre>
+      <p>如果等待的是 window 或 session，成功也只代表它关闭了。<code>--json</code> 可输出终止等待的事件（若可用）；真正的业务验收仍需读取测试报告。<code>rex capture</code> 的滚动记录约 64 MiB，最早内容会被丢弃，全屏程序也只会返回当前画面。</p>
+      <p>一个工具无关的做法是在受控的测试目录中给每次运行分配 ID，用现有 runner 保存 native 报告和退出结果。简单 shell 示例：</p>
+      <pre>your_test_command > "$log" 2>&amp;1
+status=$?
+printf '%s\n' "$status" > "$status_file"</pre>
+      <p>上述示意需要先设置本次运行独立的日志与状态文件路径；不要复用之前的成功记录。若任务仍运行或结果未知，下一 Agent 应先检查同一次 run，而不是因为等待超时直接重启。交接记录包含运行 ID、源码 revision、已确认状态或 UNKNOWN、实际验证范围、第一处有用的错误与原始报告位置。退出 0 也不替代测试断言。</p>
+      <p>不要把重连活着的 Rex server 与重启后的进程恢复混为一谈。官方恢复表注明，Claude Code 在相应 hook 和规则支持下可恢复会话；当时 Codex 尚无完整报告机制。任意长任务不保证恢复。持久保存的命令还可能包含明文敏感参数。以上是文档核实的操作，不是假称已测试 Rex 或 Qoder IDE 集成。</p>
+      <p><a href="https://www.superlogical.com/rex/docs/reference/cli#rex-wait-target">rex wait 参考</a> · <a href="https://www.superlogical.com/rex/docs/automate/shell-scripting">Shell 脚本与捕获限制</a> · <a href="https://www.superlogical.com/rex/docs/features/session-restore">会话恢复边界</a>。</p>
+    </section>
+    <section aria-labelledby="rtl"><h2 id="rtl">05｜芯片验证的知识库里，给结论保存可复查的版本与事件</h2>
+      <p>开源 BLANK2077/xverif 的 xwiki Skill 把设计与验证的问题分别记入持久 Markdown wiki。它的规则有一处值得单独学：具体问题记录要带上完整 RTL commit、实际 tag、是否有未提交改动，相关 submodule 也独立记录；临时波形是当次观察，不作为稳定 wiki 引用。</p>
+      <p>这不是要求安装一个新的 wiki。GitHub 文件页按 <code>Y</code> 会把分支 URL 改为当前提交的永久链接；再选具体行范围，别人就能回到那版源码。是否有 dirty worktree、生成配置是什么，还要另外记录。源码变化只表明需要复查，不代表行为必定改变。</p>
+      <h3>真实公版例子：Ibex 的退休与 trace 输出</h3>
+      <p>Ibex 的流水线说明明确指出其下方表格针对默认两级配置，启用可选 writeback 级后行为会变化。其 RTL 在 <code>gen_rvfi_wb_stage</code> 中把 WB 结束事件用于下一 RVFI valid 状态，再由寄存器更新输出有效位。源代码注释也区分 WB 离开（退休）与报告周期。这是公开源码检查，不是模拟得到的运行轨迹。</p>
+      <pre>文档结论 | RTL 版本和配置 | 起始事件 | 结束事件
+源码依据与观察 | 已验证条件 | 未验证条件
+处理意见：文档过期 / 可能 RTL 缺陷 / 尚未确认</pre>
+      <p>只看到 trace valid 的时间，不应立即断言架构退休的延迟。若不同配置或阻塞、flush 等条件改变，应分别核对。AI 给一个结论时要求它填上述表，而不是只写“需要把说明改为 N 周期”。</p>
+      <p><a href="https://github.com/BLANK2077/xverif/blob/3ac3a22aa61d28ec2911dcdb1cbebdc8ace2d449/skills/xwiki/SKILL.md">xwiki 固定版本规则</a> · <a href="https://docs.github.com/en/repositories/working-with-files/using-files/getting-permanent-links-to-files">GitHub 永久链接</a> · <a href="https://github.com/lowRISC/ibex/blob/35c95d7a1324bcb6cd0a89c4276949301e8b4823/doc/03_reference/pipeline_details.rst">Ibex pipeline 文档</a> · <a href="https://github.com/lowRISC/ibex/blob/35c95d7a1324bcb6cd0a89c4276949301e8b4823/rtl/ibex_core.sv">Ibex RTL（搜索 gen_rvfi_wb_stage）</a>。</p>
+    </section>
+    <section aria-labelledby="ocr"><h2 id="ocr">06｜旧报纸识别得再准，也不能少掉一整篇文章</h2>
+      <p>美国国会图书馆 Leah Weinryb Grohsgal 和史密森学会 Kelly Revak 在 12 月 22 日介绍了历史档案的机器识别质量检查。军人养老金记录有人工转录可对照，历史报纸却没有这样的全面参考答案。新模型有时把复杂版面处理成零星段落，甚至漏掉整篇文章。</p>
+      <p>他们用三个信号筛查报纸页面：</p>
+      <ol><li>OCR 检出的文本框覆盖面积是否异常小。</li><li>文本块数量是否处于两端：太少可能是几乎没识别，太多可能是过度拆分；两端出错较多。</li><li>新结果比旧 OCR 短得多的页面。旧 OCR 容易认错字，但通常能输出大部分内容；字数可作为粗略完整性信号。</li></ol>
+      <p>把几个信号结合起来，优先复核可能缺失内容的页，不必重跑整个扫描库。没有确切转录作基准时，它并不能衡量每一个字的准确率。借鉴：给批量 PDF 提取、表格抽取或文档转换增加独立的完整性检查。先比较输入页数、区域、记录数量等，再校对关键字段；不要把流畅的输出当成全量提取。</p>
+      <p><a href="https://blogs.loc.gov/thesignal/2026/12/uniting-revolutionary-era-data/">两位作者原文，包含报纸版面和文本框示例</a>。</p>
+    </section>
+    <hr>
+    <section class="adventure" aria-labelledby="adventure"><h2 id="adventure">认知探险 #4｜爱往火场飞的甲虫，为什么躲避红外线？</h2>
+      <p>澳洲火甲虫 Merimna atrata 进入烧过的森林，幼虫可利用火灾后受损的树木。但在 2018 年发表的行为实验里，它对近处的强红外线表现为躲避。这使得一个很自然的推测——红外感受器用于追踪火源——变得值得验证。</p>
+      <h3>不要把“能够感知”直接等同于“用来寻找”</h3>
+      <p>甲虫腹部有红外感受器。研究者把成虫固定到能改变飞行方向的装置，用左右不同方向的热源刺激它。强红外线条件下，14 只动物总体呈现避开热源的反应（其中一只从左侧刺激时未达到转向阈值）。较弱红外线下，只有 9 只中的 4 只呈现规避；未观察到朝光源转向。</p>
+      <p>仅由转向现象仍无法区分热辐射、光线、实验扰动等可能的原因。实验用了两个专门的控制。</p>
+      <table style="width:100%;border-collapse:collapse;text-align:left"><caption>不同实验条件各自提供的证据</caption><thead><tr><th>操作</th><th>观察</th></tr></thead><tbody><tr><td>在发红光的热源前加透明的红外阻隔玻璃（6 只）</td><td>原本响应的甲虫不再转向</td></tr><tr><td>临时遮住腹部红外感受器（3 只）</td><td>反应消失</td></tr><tr><td>揭开同一批动物的遮挡，重做刺激</td><td>反应恢复</td></tr></tbody></table>
+      <p>最后两步是<strong>可逆干预</strong>。如果只观察遮挡后反应消失，仍可能是操作对动物造成不可逆损伤。移除遮挡后行为在同一动物上回来，能减弱这个替代解释，也减少不同个体本来反应强弱不同的影响。该实验不是大样本野外观察，不能排除所有其他可能。</p>
+      <h3>发现的是局部规避，不是已测出的远程导航方式</h3>
+      <p>论文还对比了以往研究中的不同属红外感受器：Merimna 的感受器敏感度相对较低。研究者推测其作用可能是识别过热的地面，避免落到危险区域，而不是靠这一感受器远距离寻找火灾。真实野外落点并未直接测定，对烟雾图像的测试也不能确定它寻找火场的机制。因此不要把结论外推到所有喜火昆虫，或说它们绝不用红外线找火。</p>
+      <p>这个案例教我们：要解释一种器官、系统组件或刺激为何存在，不要只依据它与行为同时出现。更强的证据来自改变一个变量、测量结果，再恢复变量检查结果是否恢复，同时设计独立控制排除其他解释。</p>
+      <details><summary>可选迁移：如何排除另一种原因？</summary><p>假设遮住器官后行为不再出现。与单纯增加刺激强度相比，在同一动物上移除遮挡并重测更能检验“操作令动物永久丧失反应能力”。再结合无刺激、可见光保留或其它部位遮挡等控制，才能逐步区分感受器机制。恢复行为仍不代表完全证明所有替代解释都不可能。</p></details>
+      <p>原始研究：<a href="https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0192865">Hinz、Klein、Schmitz 与 Schmitz，PLOS ONE，2018 年 2 月 12 日，特别见结果中的 Reversible ablation experiments 与图 5</a>。</p>
+    </section>
+    <p><a href="/daily/">返回日刊归档</a></p>
+  </main>
+</body>
+</html>
