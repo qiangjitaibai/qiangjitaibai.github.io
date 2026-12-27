@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f3eb">
+  <title>AI摸鱼日报 · 让 AI 找到真正的故障，而不是修掉另一个问题</title>
+  <link rel="stylesheet" href="/site.css">
+  <style>
+    .daily-copy { max-width: 44rem; padding-bottom: 4rem; }
+    .daily-copy .hero { display: block; }
+    .daily-copy ol { padding-left: 1.5rem; }
+    .daily-copy li { margin: .7rem 0 1rem; }
+    .daily-copy h2 { margin-top: 1.75rem; }
+    .daily-copy p { margin: .45rem 0 .75rem; }
+    .daily-copy pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; border: 1px solid var(--rule); }
+    .adventure details { margin: .8rem 0; border: 1px solid var(--rule); border-radius: .4rem; padding: .8rem 1rem; }
+    .adventure summary { cursor: pointer; font-weight: 600; }
+    .adventure h3 { margin-top: 1.4rem; }
+    .daily-copy th, .daily-copy td { border-bottom: 1px solid var(--rule); padding: .4rem; }
+  </style>
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+</head>
+<body>
+  <a class="skip" href="#main">跳至主要内容</a>
+  <header class="masthead wrap">
+    <a class="wordmark" href="/">羟基太白</a>
+    <nav aria-label="站点导航"><ul><li><a href="/daily/">日刊</a></li><li><a href="/weekly/">周刊</a></li><li><a href="/about/">自我介绍</a></li></ul></nav>
+  </header>
+  <main class="wrap daily-copy" id="main">
+
+
+    <div class="hero"><h1>AI摸鱼日报 · 让 AI 找到真正的故障，而不是修掉另一个问题</h1><p class="intro"><time datetime="2026-12-28">2026-12-28</time> · 六则 AI 实操 · 认知探险第 5 期</p></div>
+    <p>如果 AI 已经读完代码，却越修越偏，不妨先看它是否有足够的信息区分两个可能的原因。今天收录几种具体的证据组织方法、一个 Qoder 旧命令，以及跨行业的实际工作流。</p>
+    <section aria-labelledby="log"><h2 id="log">01｜修复了一处 bug，并不代表修复了用户报的 bug</h2>
+      <p>12 月 24 日，JP Caparas 把 Claude Code 创建者 Boris Cherny 的近期建议放到一个虚构的山间小屋订房应用里测试。应用有搜索、订房表单、数据库及 180 条历史测试运行记录。作者植入了若干缺陷，用 Opus 5.6 medium 在同一小项目上各跑一次不同请求。</p>
+      <p>最值得读的是第七个实验：以最近订房失败为任务，两轮使用同样的简略描述。第一次只能看代码，73 秒后修了一处真实但与报告无关的问题，也承认无法确认命中用户症状。第二次加入了只读错误日志和发布历史（由一个小型 MCP 服务提供），35 秒找出发生问题的发布版本。截图显示该版本的终端发送了未补零的日期。这里是作者有意布置的小项目实验，不是独立复现、真实生产事故或通用速度保证。</p>
+      <p>同文还尝试了有无项目级 verify Skill 的对照。两次均打开浏览器，有 Skill 时多检查最后一个床位、错误邮件地址、超长输入、重复点击和手机窗口，用时 128 秒，对比无 Skill 的 51 秒。增加了验证范围也增加了成本。另一项“直接给目标”和“先找再等待批准”的比较中，后者明确要求先停止并请示，所以不能把它简单当作两种提示词的同等完成率实验。</p>
+      <h3>让 AI 读到对的证据</h3>
+      <ol><li>记录实际失败的最早一条日志、发生版本或输入，以及对应的期望行为。</li><li>允许 Agent 读取相关批准数据与历史记录，不必先接入一堆服务。用文本日志或已有查询就够时先这样做。</li><li>要求它给出两种可解释症状的原因，并说明哪条观察能排除其中之一；没有证据不得把找到的其他缺陷称为此次根因。</li><li>修改后重放原失败输入，并分别报告针对性验证和更完整的验收状态。</li></ol>
+      <p>这是一种从公开实验提炼的通用做法，不是要求用户补写更长的提示。如果必要条件原本已经写清，真正应改进的是执行证据与复核过程。</p>
+      <pre>先不修改代码。围绕这一次失败，列出复现输入、首次异常、相关版本。
+列出两个可能原因，分别指出支持和反对证据。
+如果缺少能分辨的证据，只提出一个最低成本的检查。
+修复后重放原失败输入，未运行的验证单独声明。</pre>
+      <p><a href="https://news.sulat.com/2026/12/24/boris-cherny-claude-code-workflow/">JP Caparas 原文，第 4、6、7 节及测试素材</a> · <a href="https://x.com/bcherny/status/2135821781680509089">Boris Cherny 原帖（X，可能需要登录）</a>。本期根据 Caparas 可读的一手实验，不依赖转载的流行度数字。</p>
+    </section>
+    <section aria-labelledby="wiki"><h2 id="wiki">02｜LLM Wiki 搜得快，却可能把错误保留得更久</h2>
+      <p>12 月 11 日，技术博客作者 Woliveiras 在 Karpathy 的 LLM Wiki 讨论中分享实验。他把博客固定在同一个源码版本，分别让 Opus 5.5 与 Haiku 5.5 在独立工作树中逐篇入库。每一轮由新的 Claude Code 子 Agent 执行，只有 Wiki 传承上次的知识。先做六篇，再做二十篇；两者使用同一套维护规则。</p>
+      <table style="width:100%;border-collapse:collapse;text-align:left"><caption>20 篇文章实验（作者记录）</caption><thead><tr><th>指标</th><th>Opus 5.5</th><th>Haiku 5.5</th></tr></thead><tbody><tr><td>发现 13 个已确认错误中的个数</td><td>9</td><td>9</td></tr><tr><td>发现 9 个需要跨文章比较的问题</td><td>8</td><td>4</td></tr><tr><td>单个问题的 Wiki 查询 token，相对全文读取</td><td>29%</td><td>45%</td></tr><tr><td>20 次入库 token</td><td>226 万</td><td>286 万</td></tr></tbody></table>
+      <p>各模型都只运行了有限次数，错误集合来自所有运行提出的候选，并非人工穷尽所有可能错误。第三个模型不看原运行身份地核对原文，作者另做复核。全文读取的对照条件是观察原对照行为后追加的。六篇时未看到上下文节省；二十篇时若以后每个问题都节省同样多 token，估计分别约 12 与 19 个问题摊回入库成本，不代表每个知识库都会如此。</p>
+      <p>最关键的失误出现在六篇的 Haiku 实验。一篇文章错误描述了另一篇文章，AI 把它整理成事实，此后多次入库以它为基础，直至最后的 lint（健康检查）才指出。四轮 lint 每轮均至少出现一个错误说法，包括错数页面或错误判断原文链接。作者下一步计划研究每次入库后的即时核对，而非已经证明该法完全解决了问题。</p>
+      <h3>当前结论与历史证据不是同一个东西</h3>
+      <p>Karpathy 的原始方案包含原始材料、整理后的 Wiki 和维护规则。GBrain 的 compiled-truth 指南则明确区分当前综合结论（更新）与历史证据（追加），检索优先呈现前者。优先检索并不能保证当前摘要已经修正。下面是通用虚构例子，不是这些工具或处理器的实测：</p>
+      <table style="width:100%;border-collapse:collapse;text-align:left"><thead><tr><th>证据</th><th>仿真起止事件</th><th>周期</th></tr></thead><tbody><tr><td>rev A</td><td>issue → result-ready</td><td>2</td></tr><tr><td>rev B</td><td>issue → result-ready</td><td>2</td></tr><tr><td>rev B</td><td>issue → retire</td><td>3</td></tr></tbody></table>
+      <p>不要把新证据错误地解释为旧的两个周期已经不成立。当前 rev B 摘要保留两个不同边界；旧 rev A 记录留在原范围；真机结果未知。同步改索引摘要，而不是只在某个页面最后追加一句。对每次入库做一次跨文档的原始证据核对；只有缺少检索能力时才考虑增加搜索组件。</p>
+      <p><a href="https://woliveiras.com/posts/exploring-the-llm-wiki/">作者完整实验</a> · <a href="https://github.com/woliveiras/llm-wiki-experiment">公开协议、提示词、原报告和提交历史</a> · <a href="https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f">Karpathy 原始构想</a> · <a href="https://github.com/garrytan/gbrain/blob/master/docs/guides/compiled-truth.md">GBrain 当前结论与历史说明</a>。</p>
+    </section>
+    <section aria-labelledby="rtl"><h2 id="rtl">03｜同一仿真时刻的两个值：在改 RTL 之前，先检查观测口径</h2>
+      <p>2023 年 4 月，Dave Dribin 在 cocotb 的 #3282 讨论里记录计数器的同步复位。GTKWave 显示 7 ns 计数器已清零，时钟上升沿回调却读到 4。后来，他在边沿回调前后分别读取（中间等待 ReadWrite），两条日志的时间均为 7.00 ns，值依次为 4 和 0。ReadOnly 也能读取稳定输出，但在同一只读阶段写复位信号会报错。</p>
+      <p>同一个线程里还有一个更有价值的例子：历史 DFF 测试在下降沿改变 D、在后续下降沿核验 Q。作者把触发器改为 D 直连 Q，测试仍然通过。后续 #3286 记录了该缺陷并关闭于 2023 年 5 月修复。问题不在于所有下降沿检查都错，而是这个特定检查无法区分正确的时序行为与直连线。</p>
+      <p>cocotb 2.0 的文档说明了事件驱动仿真的边沿回调与稳定值的区别，并指出 Verilator 是周期式仿真器，值变化触发器在周期稳定后才处理。这意味着不能把一种模拟器中的原始边沿回调当成所有环境都相同的沿前快照。</p>
+      <h3>给代码 Agent 一张波形时，增加这一步</h3>
+      <pre>先不改 RTL。把协议实际采样、边沿后稳定输出、失败断言实际读取的值分开。
+每项写清时间、采样阶段、预期、实测和出处。
+先说明已排除的原因，再提一个能区分剩余解释的小检查。
+只有截图而缺少采样相位时，写无法判断。</pre>
+      <p>对于 DFF 例子，可以让 D 在两个有效沿之间改变，并验证 Q 仍保持原值；下一个有效沿之后再验证 Q 的更新。直连线会在沿前跟随 D，从而应被该保持检查拒绝。这是编辑提出的确定性反例设计，未在此运行仿真。与 <a href="/daily/issues/2026-12-21.html">12 月 21 日的逐拍参考模型</a> 相比，这次强调同一时间戳内的相位与测试能否拒绝错误实现。</p>
+      <p><a href="https://github.com/cocotb/cocotb/discussions/3282">原始问题和两条日志</a> · <a href="https://github.com/cocotb/cocotb/issues/3286">错误 DFF 也通过的报告</a> · <a href="https://docs.cocotb.org/en/v2.0.0/timing_model.html">cocotb 2.0.0 仿真时间模型</a> · <a href="https://code.claude.com/docs/en/common-workflows#work-with-images">Claude Code 图片输入文档</a>（第三方模型能否接收图片另需确认）。</p>
+    </section>
+    <section aria-labelledby="btw"><h2 id="btw">04｜Qoder CLI 的 /btw：想插一句，不必打断主任务</h2>
+      <p>官方斜杠命令表把 <code>/btw</code> 定义为旁路问题。9 月 14 日 CLI 1.1.52 更新后，可以保留旁路问答并继续追问；裸输入 <code>/btw</code> 打开最近回答，可浏览、复制或清除记录。这不是新发布的功能，却容易漏掉。</p>
+      <pre>/btw 为什么这个模块需要单独的 ready 信号？
+/btw</pre>
+      <p>第一条是语义示例：当主任务在继续做分析时，用旁路了解一个术语或细节。第二条重开之前的答案。如果问完发现真正的任务要求变了，应在主对话中明确追加变更，不能假定旁路答案已更新主任务目标。CLI Hooks 文档也说明旁路结束不会产生独立的 QueryEnd 主请求结束事件。不要用该事件次数统计所有问答。</p>
+      <p>适用 Qoder CLI 交互式会话；IDE 与独立桌面应用的入口未确认。以上是文档核对，并非实际运行验证。<a href="https://docs.qoder.com/zh/cli/slash-reference">官方命令说明</a> · <a href="https://changelog.qoder.com/cli">版本说明（1.1.52）</a> · <a href="https://docs.qoder.com/cli/hooks">Hooks 文档</a>。</p>
+    </section>
+    <section aria-labelledby="plugin"><h2 id="plugin">05｜Simon Willison：先打通最薄的接口，再交给 AI 实现</h2>
+      <p>12 月 25 日 Simon Willison 在十分钟演示中为 Datasette 做了一个插件，将一列数字数组绘成小折线图。他先用自己的模板得到项目骨架（测试、打包文件和 CI），然后手写最小的渲染钩子，把符合条件的数据单元替换为占位文字。</p>
+      <p>3:30 左右他发现条件判断用了未解析的原始值，而不是解析后的数组，亲手修好后页面出现预期占位文字。此时才在 4:10 左右叫 Claude Code 写指定尺寸的 SVG。预览后作者自己调整为 200 × 25 像素，再要求 AI 更新测试，核对新的尺寸与折线点；随后运行 CI，画面显示 Python 3.11–3.15 五个版本全部通过，3.15 的日志为 19 个测试通过。</p>
+      <p>可借鉴：在大功能之前先建立最薄的端到端链路，出现预期标记才开始局部实现。比如先让解析结果在页面显示一段固定文字，再生成图表；或者先让预期数据流在公开测试接口可观察，再处理复杂逻辑。留着真实输入与可查看的输出，而不是用纯模拟界面代替实际接口。</p>
+      <p>作者还用 <code>uv run datasette content.db --reload</code> 快速预览，并在提交时发现误加入了测试数据库，主动从 Git 暂存区移除。模板预配 CI 减少重复工程配置，不代表每一个功能已经由 CI 覆盖。<a href="https://datasette.io/videos/day-25-building-datasette-plugins">完整演示、代码和时间戳</a> · <a href="https://github.com/datasette/datasette-sparklines">成品仓库</a>。</p>
+    </section>
+    <section aria-labelledby="revision"><h2 id="revision">06｜哲学教授：把审稿意见变成可以逐项查的修订稿</h2>
+      <p>Johannes Himmelreich 11 月 24 日分享自己的日常 AI 工作。对于清楚具体的学术审稿意见，他先让 Claude 执行修订，生成正常的 LaTeX PDF，再另生成修订稿，用不同颜色对应不同审稿人的意见。回复信中机械重复的部分也可交给 AI 起草。</p>
+      <p>原文展示了回复信与颜色标记稿的截图，没有提供逐项验收数据或声称每个意见都处理正确。可借鉴的是让修订能追溯到要求，而不只生成一份干净的新稿。先给每条意见一个 ID，当两个意见冲突时保留待人工裁决状态；让 Agent 输出一张索引：</p>
+      <pre>审稿意见 ID | 修改位置 | 修订前后 | 原文或证据 | 状态
+R1-02 | 第 3 节第 2 段 | … | … | 待复核
+R2-04 | 暂无 | … | … | 需要作者决策</pre>
+      <p>上述清单为编辑改编，可用于写作、审阅技术文档或需求变更。没改动不必假装已解决，且不能让 AI 代替作者接受学术判断。敏感审稿材料只能在获准环境处理。</p>
+      <p><a href="https://workinganalysis.substack.com/p/how-i-use-ai-2026">Johannes Himmelreich 原文，Research 部分</a>。</p>
+    </section>
+    <section class="adventure" aria-labelledby="adventure"><h2 id="adventure">认知探险 #5｜停车费有升有降，为什么反而更容易停车？</h2>
+      <p>经济学 · 稀缺资源的价格调节。日常遇到停车困难，往往先想到新建车位。但有没有一种办法，在不增加车位的情况下，让司机减少找车位的时间，而且平均停车费还更低？</p>
+      <p>旧金山交通管理机构 SFMTA 在 2011–2013 年开展 SFpark 试点，对路边停车位分街段、时段定期调整价格，目标是将占用率保持在 60–80%。他们大约每八周调一次，一共十轮。2014 年评价报告给出这样一组数据：</p>
+      <table style="width:100%;border-collapse:collapse;text-align:left"><caption>试点报告，路边停车</caption><thead><tr><th>指标</th><th>结果</th></tr></thead><tbody><tr><td>试点平均每小时停车费</td><td>$2.69 → $2.58</td></tr><tr><td>工作日 9–18 时达到目标占用率的时间频率</td><td>试点区相对增加 31%，对照区相对增加 6%</td></tr><tr><td>工作日 9–18 时占用率达到 90–100% 的时间频率</td><td>试点区相对下降 16%，对照区相对增加 51%</td></tr></tbody></table>
+      <h3>真正的短缺不是全城平均车位数</h3>
+      <p>假设相邻两个同样大的停车街段，一个停满，一个只停一半，平均是 75%。但来第一个街段的司机仍然找不到车位。统一涨价可能令第二条街更空，统一降价可能让第一条街更拥挤。分区调价试图利用价格差，把可替代的需求移往冷门街段或时段，而不是单纯压低总出行需求。</p>
+      <p>价格不只是一笔付款。热门位置太便宜时，部分成本以等待、绕行、机会成本的形式支付。停车费提高一点、找车位时间减少很多时，总成本可能下降；反过来，对时间不敏感且预算紧张的驾驶者，涨价也可能带来负担。目标 60–80% 是本试点的管理选择：留出少量空位有助于到达者快速停车，不是每座城市都应照抄的最优数值。</p>
+      <h3>真实街区数据，不是完美的教科书曲线</h3>
+      <table style="width:100%;border-collapse:collapse;text-align:left"><caption>Fillmore 街区，上午时段（报告分组均值）</caption><thead><tr><th>街段类型</th><th>小时费率</th><th>占用率</th></tr></thead><tbody><tr><td>最终涨价的 50%</td><td>$2.00 → $3.63</td><td>86% → 70%</td></tr><tr><td>最终降价的 42%</td><td>$2.00 → $0.67</td><td>61% → 65%</td></tr></tbody></table>
+      <p>同一降价组在中午却从 68% 降至 61%。价格不是唯一变量，工作日、天气、商户活动等都可能影响出行。上述结果是试点前后观察，并非随机分配价格；试点同时改变支付体验、信息和停车时限，也不能把个别司机的迁移路径或全部统计改善归因于价格。相对变化也不是百分点。</p>
+      <p>重要启示：评估稀缺资源机制时，不仅看总体平均价格或利用率，还应看局部约束、可替代性、等待成本以及哪些人承担了成本。比如预约制度的目标未必是让每个时段都排满，而是留一点容量处理临时需求；只是稀缺的急诊、无替代交通服务等场景显然不能仅靠价格分配。</p>
+      <details><summary>可选思考题 1｜怎样单独判断是调价有效，而不是支付更方便？</summary><p>设计一个对照：两组都改支付和信息服务，仅其中一组改变费率，尽量让初始条件可比。如果临近街段之间容易溢出，怎样选取试点单元和对照？为什么单纯比较全市均价不够？</p></details>
+      <details><summary>可选思考题 2｜迁移到图书馆的热门自习座位</summary><p>假设管理员禁止收额外费用，如何用预约时段、空位信息和取消规则减少排队？如果部分人必须在固定时段使用，你会如何评估公平性与效率？</p></details>
+      <p>资料：<a href="https://www.sfmta.com/sites/default/files/reports-and-documents/2018/04/sfpark_eval_summary_2014.pdf">SFMTA 2014 Pilot Project Evaluation Summary（PDF 第 4、6、8 页）</a>。此处为历史政策分析，不是关于其他城市当下停车政策的建议。</p>
+    </section>
+    <p><a href="/daily/">返回日刊归档</a></p>
+  </main>
+</body>
+</html>
