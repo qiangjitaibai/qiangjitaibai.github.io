@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f3eb">
+  <title>AI摸鱼日报 · 用 A/B 回放检验 AI 规则，而不是只看它说得好不好</title>
+  <link rel="stylesheet" href="/site.css">
+  <style>
+    .daily-copy { max-width: 44rem; padding-bottom: 4rem; }
+    .daily-copy .hero { display: block; }
+    .daily-copy ol { padding-left: 1.5rem; }
+    .daily-copy li { margin: .7rem 0 1rem; }
+    .daily-copy h2 { margin-top: 1.75rem; }
+    .daily-copy p { margin: .45rem 0 .75rem; }
+    .daily-copy pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; border: 1px solid var(--rule); }
+    .adventure details { margin: .8rem 0; border: 1px solid var(--rule); border-radius: .4rem; padding: .8rem 1rem; }
+    .adventure summary { cursor: pointer; font-weight: 600; }
+    .adventure h3 { margin-top: 1.4rem; }
+    .daily-copy th, .daily-copy td { border-bottom: 1px solid var(--rule); padding: .4rem; }
+  </style>
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+</head>
+<body>
+  <a class="skip" href="#main">跳至主要内容</a>
+  <header class="masthead wrap">
+    <a class="wordmark" href="/">羟基太白</a>
+    <nav aria-label="站点导航"><ul><li><a href="/daily/">日刊</a></li><li><a href="/weekly/">周刊</a></li><li><a href="/about/">自我介绍</a></li></ul></nav>
+  </header>
+  <main class="wrap daily-copy" id="main">
+
+    <div class="hero"><h1>AI摸鱼日报 · 用 A/B 回放检验 AI 规则，而不是只看它说得好不好</h1><p class="intro"><time datetime="2026-12-29">2026-12-29</time> · 五则 AI 实操与新知 · 认知探险第 6 期</p></div>
+    <p>加上一条规则以后，AI 究竟变得更可靠了，还是只说得更像个专家？今天先看一个有真实对照的实验，再看上下文费用诊断、独立复核、创意控制和数学验证的新进展。</p>
+    <section aria-labelledby="rules"><h2 id="rules">01｜有名的规则文件，值不值得放进每个项目？</h2>
+      <p>AgentsRoom 团队 12 月 24 日发表了一次对照尝试：使用 Claude Code 2.1.358、Opus 5.6、无 MCP 和个人设置，在两个新 Git 仓库中处理相同的 Python 发票导出任务。客户名字有逗号时 CSV 导出失败，同时要求支持只导出未付发票。当发票已付一部分时，是否算“未付”是预先设置的歧义。实验只有一边在仓库根目录放了由 forrestchang 根据 Andrej Karpathy 的观察编成的 CLAUDE.md；文件并非 Karpathy 本人所写。</p>
+      <table style="width:100%;border-collapse:collapse;text-align:left"><caption>作者实验：同一任务各执行一次</caption><thead><tr><th>观察指标</th><th>无规则文件</th><th>有规则文件</th></tr></thead><tbody><tr><td>缺陷修复、功能完成、测试通过</td><td>是</td><td>是</td></tr><tr><td>增删行总量</td><td>62</td><td>47</td></tr><tr><td>新增测试</td><td>2</td><td>2</td></tr><tr><td>交互轮数</td><td>10</td><td>14</td></tr><tr><td>用时</td><td>25.7 秒</td><td>32.4 秒</td></tr><tr><td>按标价折算成本</td><td>$0.199</td><td>$0.254</td></tr></tbody></table>
+      <p>两边都保留了附近的无用代码，也都把部分付款算作未付。有规则的一次将歧义作为需要确认的事项，并在修复前运行了失败测试；它仍先采用了这一假设，而不是停下来等待回答。无规则的一次顺手重写了文件资源管理，额外改善另一处潜在问题；更小的 diff 保留了这个旧缺陷。缩小改动是有价值的取舍，不是绝对的质量提高。</p>
+      <h3>借鉴：把自己的规则当做一个可测试的假设</h3>
+      <ol><li>选取一件过去真实需要返工、现在已经解决的任务。保留最初源码、原始需求和独立验收条件，移除敏感信息。</li><li>在两个隔离副本上用相同模型、工具、授权和初始内容，唯一变量是一条打算试用的规则。不要把事后得到的正确答案提前给模型。</li><li>分别记录首个不符合要求的动作、重试或人工干预、关键测试的失败与通过、diff 以及费用。对长任务还可记录是否中途放弃。</li><li>规则若没有改变真正的错误或返工，只增加描述和成本，就不应默认加入。若确实改善验收，再用几件不同任务复查。</li></ol>
+      <pre>对照项：规则“发现协议歧义，先记录两种行为及可区分的测试”。
+A：不加规则。B：只加上述规则。
+两组：同一初始版本、同一输入、独立验收。
+记录：首次偏差、是否需要人工纠正、失败反例、修改范围、实际费用。</pre>
+      <p>这是编辑提炼的试法，不是作者已经跑过的硬件案例。实验是一组单次运行，不能据此估计对其他模型、代码库或订阅额度的平均收益；作者也是工具供应商。建议先读规则、保留自己的原文件，不要直接用下载命令覆盖已有项目规则。</p>
+      <p><a href="https://agentsroom.dev/blog/andrej-karpathy-skills-claude-md-tested">AgentsRoom 的对照数据与观察</a> · <a href="https://github.com/multica-ai/andrej-karpathy-skills/blob/main/CLAUDE.md">四条规则原始文件</a>。</p>
+    </section>
+    <section aria-labelledby="cost"><h2 id="cost">02｜研究 Agent 花三美元：先找哪一轮在重复花钱</h2>
+      <p>Ruchi Aggarwal 在今年较早的 LinkedIn 复盘里描述：她让 Claude Code 写一个 Python 研究工具，以主题、背景和期望格式为输入，检索网页后交付结构化报告。第一次运行约 3 美元。尝试较便宜的 Sonnet 后，降幅仍未达到预期。她与 Claude 给每轮调用加上 token 与费用追踪，发现循环会不断把增长后的上下文再次发送。修正循环、调整其他设计并在提示中加入约 0.30 美元的目标，最终她报告费用约 0.30 美元，输出质量也略有变化。</p>
+      <p>如果每轮都累计进来 2,000 token 的新内容，忽略固定前缀与缓存，10 轮累计输入量是 2,000 × (1+2+…+10) = 110,000 token；如果每轮只带入当前必要的 2,000 token，示意累计量是 20,000。真实计费取决于缓存、输出和模型价格，不能用这个例子倒推出作者的具体用量或费用。</p>
+      <h3>可试方法</h3>
+      <p>Qoder CLI 可先在交互会话中使用 <code>/context</code> 看上下文组成，使用 <code>/usage</code> 看使用情况。两者只提供诊断入口，不会自动找出哪一句提示导致返工。Claude Code 对长会话还支持带重点的 <code>/compact</code>，例如要求保留当前目标、待验证假设、失败证据与下一个检查；压缩前应保留需要复查的原始记录。</p>
+      <pre>/context
+/usage</pre>
+      <p>如果是自己构建的 Agent 循环，另外记录每轮输入、输出、缓存相关计费、工具结果大小和累积费用，检查是否反复读取同一份大文件或拼接相同检索结果。先缩小无效重复，再考虑换模型。预算要求写在提示里不是硬性费用上限；真正的硬上限需要由运行程序执行。上述 CLI 操作来自文档核对，未在用户环境中运行；作者的金额为自述，不是严格同质量、同条件的模型对照。</p>
+      <p><a href="https://www.linkedin.com/posts/ruchiaggarwal_ai-learningbydoing-activity-7433192242489618432-3GUP">Ruchi Aggarwal 原帖</a> · <a href="https://docs.qoder.com/zh/cli/commands">Qoder CLI 命令</a> · <a href="https://docs.qoder.com/zh/cli/troubleshoot-performance">上下文诊断</a> · <a href="https://code.claude.com/docs/en/how-claude-code-works">Claude Code 上下文工作方式</a>。</p>
+    </section>
+    <section aria-labelledby="compare"><h2 id="compare">03｜Qoder 和 Codex：先独立找反例，再交换异议</h2>
+      <p>开源 ACPX 12 月 24 日的 v0.27.4 文档提供 compare 命令。之前介绍过两个 Agent 互相接活；这次重点不同，是让两个独立会话先收敛自己的判断，避免第一个回答直接影响第二个。compare 在同一工作目录用各自临时会话串行调用，返回状态、耗时、报告的 token 数与回答预览。它并不自动组织辩论。</p>
+      <p>先选公开或合成题，在干净的临时目录创建 prompt.md。两端 CLI 与适配器均须可用并认证（Qoder 内置适配器使用 qodercli --acp，若实际命令名不同需按指南覆盖）。只允许读的模式不等于安全沙箱；不在包含保密代码的目录试用。</p>
+      <pre>acpx --approve-reads compare qoder codex --file ./prompt.md</pre>
+      <p>示意 prompt.md：</p>
+      <pre>单级 ready/valid 输出。out_valid=1 且 out_ready=0 时，valid 和 data 必须保持。
+候选实现每个上升沿执行 out_valid &lt;= in_valid。
+请给最短反例及所违反的条件，120 字以内，不修改文件。</pre>
+      <p>正确行为：在一个 stalled 采样周期，out_valid=1、out_ready=0、in_valid=0；候选在下一采样周期丢掉 out_valid，违反保持要求。再把双方实际提出的反例交给对方，要求指出哪项观察能反驳另一方；最后用明确协议和可重放的测试裁决，不把两者一致当证明。</p>
+      <p>重要限制：输出的 final_message 是前 200 个字符，JSON 也一样。如果需要完整论证，应另开独立会话保留完整回答，而非从摘要猜测。此处依据固定版本文档，合成例子的结论是逻辑推导，并未实际认证、调用两个代理或运行 RTL 仿真。它不是大模型跑分。</p>
+      <p><a href="https://github.com/openclaw/acpx/releases/tag/v0.27.4">版本记录</a> · <a href="https://github.com/openclaw/acpx/blob/v0.27.4/docs/compare.md">compare 文档</a> · <a href="https://github.com/openclaw/acpx/blob/v0.27.4/agents/Qoder.md">Qoder 适配器</a>。</p>
+    </section>
+    <section aria-labelledby="drawing"><h2 id="drawing">04｜给画里的角色加动作，不要让 AI 重画一遍</h2>
+      <p>Salim Cherkaoui 在 12 月 24 日的 The Ergon Brief 中分享一个有趣的创意流程。他先记录创作者想让角色做什么、发出什么声音，再为八秒动画写分段动作。示例是画纸上的小龙打喷嚏，雪花落到房顶；作者使用 Seedance 2.6 Flash，称第一次生成即得到展示效果，当时消耗 32 credits。示例原画本身由 AI 生成，并不是儿童实际参与的实验。</p>
+      <p>方法值得借鉴：先定义不能变化的东西（线条、颜色、比例、纸面），再指定短时间内的一个故事、镜头位置、音效及排除项。避免给模型一条笼统的“让画动起来”，否则现实主义或三维风格可能覆盖原画特点。以下是独立示例，不是作者原提示：</p>
+      <pre>保留纸张、彩笔笔触、画中的小帆船和不规则比例。
+0–3 秒：帆船轻轻左右摆动。
+3–6 秒：一朵手绘云移过来，帆船转向。
+镜头固定；无文字、无新人物、不转三维。静音。</pre>
+      <p>需改善时一次只改一个条件，防止无法知道什么改变带来效果。若使用他人或儿童画作，先确认许可、避免上传脸和姓名；价格、资格与可用性以平台显示为准。此处只解读创意方法，没有生成视频、上传图片或购买工具。</p>
+      <p><a href="https://www.ergonbrief.com/en/p/tonight-make-your-childs-drawing-move">作者原文及演示</a>。</p>
+    </section>
+    <section aria-labelledby="math"><h2 id="math">05｜新鲜事：数学证明中的“跑通”究竟指什么？</h2>
+      <p>OpenAI 的研究仓库在标记为 12 月 25 日的新一组论文（family 387）中，提出数域上阿贝尔簇的强 Birch–Swinnerton-Dyer 结论：不只给出 L 函数在特定点的零点阶数，还给出首个非零项系数与算术量之间的精确关系。这是作者的新证明声明，并非这里判定的数学界定论。</p>
+      <p>另一份 12 月 24 日更新的独立记录值得读：MIT 数学家 Andrew V. Sutherland 在较早的 family 386 弱 BSD 与相关结论上重复了 48 项形式化检查（6 个挑战，每项 8 个核验）。重新创建隔离机器、删除先前构建机器、独立构建挑战，再使用不同的核验内核检查证明导出；全部通过，导出内容也一致。前一组已检查的具体命题不能替代强形式新论文的核验。</p>
+      <p>有启发的不是从绿勾推导万事皆通，而是独立检查“证明的究竟是不是原命题”。一般工程也可将需求或属性文件交给独立检查者，而不是让实现者同时定义验收口径。形式化机器检查能确认其形式系统内的指定命题和依赖，不自动保证自然语言需求解释、所有数学论证的范围或新声明已经接受同行审阅。</p>
+      <p><a href="https://github.com/openai/math/blob/main/history.md">OpenAI 论文历史</a> · <a href="https://math.mit.edu/~drew/openai-bsd/">Sutherland 的具体核验记录与日志</a>。</p>
+    </section>
+    <section class="adventure" aria-labelledby="adventure"><h2 id="adventure">认知探险 #6｜一口钟，为什么能敲出两个音？</h2>
+      <p>物理学与科学史 · 振动模态。湖北省博物馆的综述记录：1978 年出土的曾侯乙编钟，钟的鼓部正面与侧面各有表示不同音高的铭文。古人并非偶然发现不同声音，而是把它作为乐器设计的一部分。为什么同一块青铜，改变敲击位置就能奏出两个音？</p>
+      <h3>结构有自己的振动方式</h3>
+      <p>想象一个薄圆环被横向压扁：东西两侧向里，南北两侧向外；松开之后，它会来回变形。把这种变形整体旋转一定角度，是另一种振型。每一个能独立振动的形态称为模态，每个模态有自己的固有频率。完美的旋转对称环中，旋转后的等价形态受到相同的材料与几何约束，所以频率相同。真实钟还有多种其他振型，而非只有这一对。</p>
+      <p>合瓦形钟不是旋转对称的。原来等价的形变在不同方向要克服不同的有效刚度，两个频率因此可以分开。一个简化的单模态模型是 f = (1/2π)√(k/m)，其中 k 和 m 是这一振型的有效刚度和有效质量。若两种振型的有效质量相同、刚度不同，频率就不同。实际钟的参数由连续结构决定，不能直接用这条公式算出历史编钟的音高。</p>
+      <h3>敲击只选择激发的强弱</h3>
+      <p>设两个振型在位置 p 的位移模式分别为 φ₁(p)、φ₂(p)，一个短促敲击输入的力，会按它们与该位置和力方向的耦合程度分配到各振型。直观地说，在某个振型几乎不动的节点施力，很难让这一振型获得能量；在其容易运动的位置施力，它更容易被激发。换位置不是改变钟自身的频率，而是改变不同振动成分的强弱。</p>
+      <p>1989 年 Thomas D. Rossing 的声学论文讨论了古代中国钟的成对振型和正鼓、侧鼓敲击。他后来报告，实物实验得到的振型与复制钟的全息干涉观测相符；两音音程并不能由宽深比、钟口弧高或测得壁厚等单一参数很好地预测。古人如何准确控制具体间隔，仍有研究空间。这是结构与激励的区别，不是一个简单的铸钟配方。</p>
+      <h3>为什么这个概念在生活中有用？</h3>
+      <p>机器换一个敲击位置，或在另一个位置安装振动传感器，测得频谱峰值可能变化，即使机器的固有频率没有变化。故障诊断中如果某个峰突然消失，应先问是否改变了激励和测量位置，而不能只凭单次频谱断定结构内部已经改变。</p>
+      <details><summary>可选思考题 1｜恢复理想旋转对称后，两种旋转等价振型会怎样？</summary><p>A. 频率相同　B. 频率差变大　C. 两种振动消失。<br>解析：A。在理想完全旋转对称且约束也对称时，转动振型等于同一个物理问题；这不排除其他频率和其他振型。材料、悬挂或制造误差仍可能带来很小的频率差。</p></details>
+      <details><summary>可选思考题 2｜机器的频谱峰消失，怎样判断是结构改变还是激励位置改变？</summary><p>尽量固定激励力和结构边界，在不同位置测量；再恢复原激励位置复测。在原来条件下峰值恢复，支持激励或测量耦合变化的解释；若各位置始终发生频移，还要检查结构、载荷、温度和其他条件。不要把单一观测当成唯一原因。</p></details>
+      <p>来源：<a href="https://www.hbww.org.cn/hhfz70n/p/9134.html">湖北省博物馆，张翔《物华天宝 千古绝响》</a> · <a href="https://doi.org/10.1250/ast.10.241">Rossing 1989 年论文（成对振型）</a> · <a href="https://acoustics.org/pressroom/httpdocs/138th/rossing1.htm">Rossing 1999 年实物测量报告</a>。以上为文字物理解释，不包含音乐录音。</p>
+    </section>
+    <p><a href="/daily/">返回日刊归档</a></p>
+  </main>
+</body>
+</html>
