@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f3eb">
+  <title>AI摸鱼日报 · 让长任务跨过上下文压缩，仍然知道下一步该做什么</title>
+  <link rel="stylesheet" href="/site.css">
+  <style>
+    .daily-copy { max-width: 44rem; padding-bottom: 4rem; }
+    .daily-copy .hero { display: block; }
+    .daily-copy ol { padding-left: 1.5rem; }
+    .daily-copy li { margin: .7rem 0 1rem; }
+    .daily-copy h2 { margin-top: 1.75rem; }
+    .daily-copy p { margin: .45rem 0 .75rem; }
+    .daily-copy pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; border: 1px solid var(--rule); }
+    .adventure details { margin: .8rem 0; border: 1px solid var(--rule); border-radius: .4rem; padding: .8rem 1rem; }
+    .adventure summary { cursor: pointer; font-weight: 600; }
+    .adventure h3 { margin-top: 1.4rem; }
+    .daily-copy th, .daily-copy td { border-bottom: 1px solid var(--rule); padding: .4rem; }
+  </style>
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+</head>
+<body>
+  <a class="skip" href="#main">跳至主要内容</a>
+  <header class="masthead wrap">
+    <a class="wordmark" href="/">羟基太白</a>
+    <nav aria-label="站点导航"><ul><li><a href="/daily/">日刊</a></li><li><a href="/weekly/">周刊</a></li><li><a href="/about/">自我介绍</a></li></ul></nav>
+  </header>
+  <main class="wrap daily-copy" id="main">
+
+    <div class="hero"><h1>AI摸鱼日报 · 让长任务跨过上下文压缩，仍然知道下一步该做什么</h1><p class="intro"><time datetime="2026-12-30">2026-12-30</time> · 五则 AI 实操与新知 · 认知探险第 7 期</p></div>
+    <p>长任务真正值得保存的不是整段聊天，而是下一步可以据此行动、并且可以重新核验的状态。今天从一个上下文压缩实测开始，另外看 Qoder 定向 Wiki、Codex 单次审查参数、视频剪辑和营销文稿的分步工作法。</p>
+    <section aria-labelledby="compact"><h2 id="compact">01｜压缩之前记住的是最终状态，还是半路上的状态？</h2>
+      <p>Trail 的 Karan Kalra 在 11 月 28 日发表了一项有关 Claude Code 的研究。他们从公开 SWE-chat 数据集中选取至少有 300 次 API 调用的长会话，共分析了 147 个会话、47 个仓库中的 383 次上下文压缩。用模型比较压缩前仍有效的指令与摘要，并做了额外重放实验。</p>
+      <table style="width:100%;border-collapse:collapse;text-align:left"><caption>不同压缩阶段的规则完整保留情况（观察样本不同）</caption><thead><tr><th>观察对象</th><th>完整保留</th></tr></thead><tbody><tr><td>首次压缩前的规则</td><td>259 / 302（86%）</td></tr><tr><td>第二次压缩时，首次压缩前的旧规则</td><td>31 / 154（20%）</td></tr><tr><td>第二次压缩时，新近输入的规则</td><td>93 / 116（80%）</td></tr></tbody></table>
+      <p>最有意思的是一个具体错误：某次任务中，两项 worker 设置从 16/32 先缩到 4/8，随后提高到 8/16。最后一次工具输出显示新的数值，摘要却只留下了中间阶段。另一个例子中，摘要只记得一个临时文件的命名模式，忘记实际文件名。对于必须追踪测试进度或处理多个任务的工程来说，这比措辞不够漂亮严重得多。</p>
+      <p>昨日讲过通过压缩降低上下文成本。这里是另一个问题：压缩之后怎样保证状态还能继续使用？作者研究没有拿到仓库的规则文件，主要以模型打分判断摘要质量，样本也偏重长会话；这些比例不是同一批规则的连续追踪，更不能当成所有 Claude 版本的遗忘率。真实运行还可能从原始记录或磁盘找回内容。</p>
+      <h3>可以马上试的办法：把状态写到摘要之外</h3>
+      <p>在准备主动执行 <code>/compact</code> 前，让 AI 写一份简短的任务状态文件，并用实际运行记录校准。目前仍有效的长期约束与任务动态状态分开。以下为虚构示例：</p>
+      <pre>目标：验证队列修改
+版本：a1b2c3d
+本次运行：R-184
+smoke：PASS
+完整回归：RUNNING（尚未完成）
+证据：logs/R-184/status.json
+限制：完整回归结束前不得合并
+下一步：核对同一次运行的状态，不要重复启动</pre>
+      <p>压缩后，先读这个文件，验证工作树版本和现有测试运行实际状态，然后恢复任务；不能仅凭状态文件声称测试完成。自动压缩也可能发生，因此不要只在快要压缩时才开始保存：每个里程碑同步更新。</p>
+      <p>Qoder CLI 官方钩子提供三个可区分的入口：<code>PreCompact</code> 可提供需保留的信息，<code>PostCompact</code> 可保存生成的 compact_summary，<code>SessionStart</code> 的 compact 匹配项可在恢复后补充已核对的上下文。仅记录压缩摘要不会自动注入新上下文。先在公开或合成任务中试手动流程，再考虑钩子；没有在客户端运行这些钩子。</p>
+      <p><a href="https://trailhq.com/blog/claude-code-compact">Trail 原始研究</a> · <a href="https://github.com/trailhq/claude-code-compact-capture-kit">实验脚本及数据</a> · <a href="https://docs.qoder.com/cli/hooks">Qoder CLI 官方 Hooks 文档</a>。</p>
+    </section>
+    <section aria-labelledby="wiki"><h2 id="wiki">02｜Qoder IDE：让 Repo Wiki 只写一页，再验证一句话</h2>
+      <p>Qoder 的 Repo Wiki 可以事先干预生成范围，而不必每次要求它分析整个仓库。官方文档的 <code>/knowledge-plan</code> 会创建或编辑项目根目录下的 <code>.qoder/repowiki/wiki_plan.yaml</code>。对于已有文档与实现出现差异的工作，先生成一份边界清楚的小文档，比一开始追求全项目覆盖更容易核对。</p>
+      <p>以虚构的两目录 demo 为例，在 IDE 对话中唤起 <code>/knowledge-plan</code>，要求只写一页接口时序，限定相关 RTL 和 testbench。可让生成出的配置类似这样：</p>
+      <pre>version: 1
+repowiki:
+  documents:
+    - title: "Latency contract"
+      goal: "记录输入接受至响应有效的时序"
+      hints: "逐项注明代码版本、模块、开始事件、完成事件和证据"
+scope:
+  include:
+    - "rtl/**"
+    - "tb/**"</pre>
+      <ol><li>用小仓库（至少有一笔 Git 提交）试，核对计划文件，再手动点击生成或重新生成。IDE 文档限制 10,000 个文件，生成和更新消耗 Credits。</li><li>在第一版的虚构 fixture 中，输入于 N 拍被接受、响应于 N+2 有效；第二版改成 N+3。两者都明确无 stall 或 flush。</li><li>分别打开所引用的源码和现有测试，校准 N 的采样定义及 response valid 的观察时刻。若新版本 Wiki 仍写 N+2，必须标记为过期，即使界面显示 Wiki 已更新。</li><li>确认事实后，另用 <code>/knowledge</code> 针对该页面修改。手工改过的内容据官方文档会得到保护，不应把“不会覆盖”误读成“永远正确”。</li></ol>
+      <p>这是 IDE 功能的文档核对和合成试用设计，不是已经执行的测试。CLI 的 <code>qoder wiki</code> 是另一套入口，不能直接套 IDE 的 slash command。Wiki 可能包含源码推导出的敏感信息，Git 导出及启用团队共享都需要符合项目的保密要求。</p>
+      <p><a href="https://docs.qoder.com/zh/user-guide/repo-wiki">Qoder IDE Repo Wiki</a> · <a href="https://docs.qoder.com/cli/repo-wiki">CLI 对应文档</a>。</p>
+    </section>
+    <section aria-labelledby="effort"><h2 id="effort">03｜Codex 审查任务的推理档位，不一定要改全局设置</h2>
+      <p>12 月 23 日的 Codex CLI 0.180.0 发布支持在非交互的 <code>codex exec</code> 与 <code>codex review</code> 命令中直接设置 <code>--effort</code>。相关合并记录说明，这个显式参数会优先于旧的 model_reasoning_effort 配置覆盖；云端对不支持的档位会拒绝。</p>
+      <pre>codex --version
+codex review --help
+codex review --base main --effort high</pre>
+      <p>先在已经授权的测试项目中依据本机帮助、实际模型支持的档位执行。最后一条命令的审查目标是与 main 分支的差异；若要审查尚未提交的改动，可以选择 <code>--uncommitted</code>，若要审查某一个提交则选 <code>--commit SHA</code>，不要把几个目标拼一起。真正困难的协议/状态机修改适合用较高努力档位深查；简单文档或机械重命名没有理由默认把所有任务拉到最高档。较高推理强度也不保证发现更多真实缺陷。可记录 review 中可验证的反例、误报以及实际用量，而不是用报告的字数判断。</p>
+      <p>本条是官方版本与源码合并记录核对，不是客户端运行或性能实测；软件版本不支持该参数时不照抄。<a href="https://github.com/openai/codex/releases/tag/rust-v0.180.0">0.180.0 发布记录</a> · <a href="https://github.com/openai/codex/pull/68370">参数实现 PR</a> · <a href="https://learn.chatgpt.com/docs/developer-commands?surface=cli">CLI 命令参考</a>。</p>
+    </section>
+    <section aria-labelledby="video"><h2 id="video">04｜把一段录屏变成可以读的文章，保留真实讲解而不是 AI 改写</h2>
+      <p>Simon Willison 12 月 29 日发表了 Datasette 圣诞倒数视频项目的复盘。他在 25 天内与 Alex Garcia 发布 25 支视频。这次值得借鉴的不是前几天提到的插件开发过程，而是录屏之后的内容制作流程。</p>
+      <p>Simon 录制完整演示，遇到口误或想改说法时留一段短暂停顿、在同一条录像中重讲。先用 Descript 改善语音音质，导出 MP4，MacWhisper 生成带时间戳的 SRT 字幕。后来把原始录屏与字幕一起交给 Claude Code 或 Codex，由模型通过音频波形、关键帧和 FFmpeg 找出重复片段并剪辑。他在 YouTube 私有预览中观看最终文件再发布，而不是让 Agent 自己确认没剪错。他也报告最后一天应用重启后画面丢失，由 Claude 从 Descript 缓存找回原始视频并完成剪辑。</p>
+      <h3>把录屏转成图文的具体做法</h3>
+      <p>他把图文制作整理为 <a href="https://github.com/simonw/skills/blob/main/video-transcript-page/SKILL.md">video-transcript-page Skill</a>。最可复用的细节是：先找与最终视频版本对应、已经人工校正的字幕；再把每隔 5 秒取的一组静帧拼成一张接触表（缩略图网格），快速了解完整视频；在真正出现命令输出、结果或关键界面之处选择截图，准确对齐对应字幕。标题和术语可校正，但正文保持讲者自己的话，小心不要让 AI 补出作者没说过的解释。</p>
+      <p>自己的教学视频或演示可以用这条提示开始（编辑改写示例）：</p>
+      <pre>只使用我提供的 MP4 和对应的 SRT。
+先找出重复录制和口误片段，给出时间范围；
+保留完整动作与解释，不改动原始视频。
+图文版以轻微整理后的字幕为正文，
+在真正出现结果的位置放截图和时间戳，
+保留不确定的术语供我核对。</pre>
+      <p>保留未剪辑的素材，核对剪辑后的字幕时间码与画面，专门检查演示步骤是否被剪断，再发布。分开临时工作目录与最终发布目录。源文件需有合法使用权限，本条未执行第三方脚本或下载他人视频。作者没有提供严格剪辑质量对照，但已发布完整视频和图文成品。</p>
+      <p><a href="https://simonwillison.net/2026/Dec/29/advent-calendar-retrospective/">作者完整复盘</a> · <a href="https://datasette.io/videos">公开成品</a>。</p>
+    </section>
+    <section aria-labelledby="facts"><h2 id="facts">05｜写营销案例，先做事实地图，再生成表达</h2>
+      <p>营销从业者 Stan Rymkiewicz 今年较早分享了一次实际用 Claude Code 写客户案例的过程。他先整理两次销售通话、两次入职通话、四十多条沟通记录、一次案例访谈及笔记，汇成约 87 页素材。他没有一开始就要求生成完整文章，而是将写作拆成四步。</p>
+      <ol><li>借助定位说明和素材整理客户处境、问题及可核实事实的地图；人工检查是否同访谈一致。</li><li>单独从其他客户访谈中提炼词汇、语法和句式，形成表达指南。</li><li>把已审过的事实和表达指南组织成大纲，选定要讲的故事。</li><li>生成正文和段落备选版本，人挑选和修订。</li></ol>
+      <p>作者自述投入约两小时（准备和编辑各一小时），并主观认为质量更好，但没有独立评分或严格人工对照。文稿内容可能来自授权范围不同的记录，不应把全部客户沟通上传给任意服务。</p>
+      <p>可迁移的做法是把“事实表”和“风格表”分开。比如写一份公开项目复盘，事实表记录时间、变化、数字及出处，所有未知项留空；风格表只描述简洁程度、叙述结构和术语选择。完成大纲后，对每个数字和引用重新回查原始资料。表达指南不能创造新事实，也不能把生成的句子冒充客户原话。擅长写作的模型不会自动解决事实真伪问题。</p>
+      <p><a href="https://www.linkedin.com/posts/stanrym_i-used-to-hate-writing-case-studies-then-activity-7422292705172668417-AOWC">Stan Rymkiewicz 公开原帖</a>。</p>
+    </section>
+    <section class="adventure" aria-labelledby="adventure"><h2 id="adventure">认知探险 #7｜铁路连通了，为什么货运总量没明显增加？</h2>
+      <p>经济史 · 协调与收益传递。1886 年 5 月 31 日至 6 月 1 日，美国南部铁路在约 36 小时内把约 13,000 英里线路的轨距由 5 英尺改为与全国主流兼容的 4 英尺 9 英寸。这不完全等于 4 英尺 8.5 英寸的标准轨距，但列车可以跨越过去的轨距断点，减少换装货物的成本。</p>
+      <p>如果铁路运输突然变得更便宜，你会预期货运总量大增吗？</p>
+      <h3>先把两个不同的决定拆开</h3>
+      <p>经济学家 Daniel P. Gross 利用铁路和轮船联盟的历史账目，比较了 52 条自北向南的运输路线。改轨前，铁路全程运输要承担轨距断点换装的固定成本，海路绕开了它。改轨后，同一路线上的铁路相对轮船的货运份额增长，较短途路线更加显著；但是通过 1890 年，短途与长途路线之间并没有观察到总货运量的相应差异增长，记录中的联盟运价也没下降。</p>
+      <p>第一层是协调问题。假设三段相邻铁路各属一家企业。只有中间一段改轨，两端仍然不能直通，单独投资的收益可能很低。全部同步改轨才有完整网络价值。竞争者组成的联盟能安排统一日期和投资，这是一种把相互依赖的决策协调起来的方式。</p>
+      <p>第二层是收益分配问题。成本节约要变成消费者得到的低价，还取决于竞争。下表是说明机制的虚构数字，不是历史估价：</p>
+      <table style="width:100%;border-collapse:collapse;text-align:left"><thead><tr><th>每单位货运</th><th>改轨前</th><th>改轨后价格不变</th><th>改轨后降价</th></tr></thead><tbody><tr><td>成本</td><td>80</td><td>60</td><td>60</td></tr><tr><td>运价</td><td>100</td><td>100</td><td>80</td></tr><tr><td>单位价差</td><td>20</td><td>40</td><td>20</td></tr></tbody></table>
+      <p>若价格维持在 100，运营商仍可享受成本下降的收益，但货主没有价格刺激；若竞争迫使价格下调到 80，货主才可能增加运输需求。降多少、需求增加多少，取决于市场结构与需求弹性。技术标准化使铁路更便宜，并没有自动决定省下来的钱归谁。</p>
+      <h3>怎样知道研究的解释合理？</h3>
+      <p>Gross 的论文同时观察份额变化、总量和联盟价格，并提出一个简化市场模型：联盟一方面帮助实现集体改轨，另一方面可能限制成本节约传给消费者。短期股票收益也显示投资者期待好处。不能据此证明垄断一定有益或完全确定因果机制；需求对价格可能不敏感，观察年份也可能不足够长。值得记住的是技术协作和价格竞争可以由不同制度实现，不必把它们混为同一件事。</p>
+      <details><summary>可选思考题 1｜如果改轨后成本下降，运价没变，哪些人可能先获益？</summary><p>考虑铁路企业、铁路用户以及轮船企业分别受到什么影响；运输更快是否也可能给用户带来非价格收益？</p></details>
+      <details><summary>可选思考题 2｜怎样辨别是技术收益未降低价格，还是价格虽然下降但用户需求不敏感？</summary><p>需要哪些条件下的价格、数量和对照数据？试着解释为什么不能仅凭货运总量判断。</p></details>
+      <details><summary>可选思考题 3｜迁移到数字支付</summary><p>几个支付平台可以协作制定兼容标准，却独立决定价格。什么制度能保留技术兼容的收益，又让降本有机会传递给用户？有哪些成本和风险要一起考虑？</p></details>
+      <p>来源：<a href="https://www.cato.org/research-briefs-economic-policy/collusive-investments-technological-compatibility-lessons-us">Daniel P. Gross 的研究摘要与机制</a> · <a href="https://doi.org/10.1287/mnsc.2019.3504">Management Science 2020 年论文</a>。</p>
+    </section>
+    <p><a href="/daily/">返回日刊归档</a></p>
+  </main>
+</body>
+</html>
