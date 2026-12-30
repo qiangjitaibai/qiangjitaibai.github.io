@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f3eb">
+  <title>AI摸鱼日报 · 把 AI 反复犯的错误变成真正的工程检查</title>
+  <link rel="stylesheet" href="/site.css">
+  <style>
+    .daily-copy { max-width: 44rem; padding-bottom: 4rem; }
+    .daily-copy .hero { display: block; }
+    .daily-copy ol { padding-left: 1.5rem; }
+    .daily-copy li { margin: .7rem 0 1rem; }
+    .daily-copy h2 { margin-top: 1.75rem; }
+    .daily-copy p { margin: .45rem 0 .75rem; }
+    .daily-copy pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; border: 1px solid var(--rule); }
+    .daily-copy th, .daily-copy td { border-bottom: 1px solid var(--rule); padding: .4rem; }
+  </style>
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+</head>
+<body>
+  <a class="skip" href="#main">跳至主要内容</a>
+  <header class="masthead wrap">
+    <a class="wordmark" href="/">羟基太白</a>
+    <nav aria-label="站点导航"><ul><li><a href="/daily/">日刊</a></li><li><a href="/weekly/">周刊</a></li><li><a href="/about/">自我介绍</a></li></ul></nav>
+  </header>
+  <main class="wrap daily-copy" id="main">
+
+    <div class="hero"><h1>AI摸鱼日报 · 把 AI 反复犯的错误变成真正的工程检查</h1><p class="intro"><time datetime="2026-12-31">2026-12-31</time> · 六则 AI 实操与新知</p></div>
+    <p>提醒 AI 同一件事第三次之前，不妨先想想：有没有一种检查能在下一次犯错时直接阻止它？今天主菜是 Lauren Tan 的 pstack，另外看设计讨论、Skill 调用控制、芯片评测、UI 设计规范和语音制作 3D 物体。</p>
+    <section aria-labelledby="correct"><h2 id="correct">01｜土豆姐的 /correct：不要只留下另一条提示词</h2>
+      <p>Lauren Tan（@poteto）在 Cursor 官方插件仓库维护 pstack。查看 0.15.51 的插件描述和 <code>correct/SKILL.md</code>，这里值得借鉴的不是整套工具安装，而是如何从历史纠错中改造工程环境。该 Skill 是手动触发的：读取近期提交、回退记录、评审意见、项目规则和已有 workaround，把同类错误归组，至少重复出现两次才作为一个问题类别。</p>
+      <ol><li>首先消除产生错误的路径。例如让一个状态只有一个所有者，或用同一份定义生成原本手工维护的两份表。</li><li>不能通过结构消除的错误，尝试类型约束或 lint/CI；错误信息应能指出正确入口。对于历史遗留代码，可先禁止新增同类问题。</li><li>行为约束用真正能抓到故障的测试实现。测试不应仅仅检查实现细节是否和旧版本一样。</li><li>只有不能可靠自动化的判断才写规则。记录规则与实际强制机制的对应关系，若工程结构已经排除错误，就删去冗余文字。</li></ol>
+      <p>最关键的验收条件：在真实的历史错误上重新运行新检查，它必须失败；在正确版本上必须通过。若检查旧错误时也通过，并没有学到这条经验。</p>
+      <h3>合成示例：一个输出通道的两次相同回归</h3>
+      <p>假设两个历史改动都在下游不 ready 时撤掉了已经置位的 valid。先核对本接口的真实握手协议，而不是让 AI 根据名字猜。若协议明确要求 valid 和 payload 保持至握手，可以增加一个针对阻塞情况的断言与测试。用保存的两个旧提交或最小故障复现确认检查能抓到撤销 valid 的错误，再在正确版本上核对通过；如果协议允许取消事件，必须把明确的取消条件纳入检查。</p>
+      <pre>找出一个有两次证据的重复错误。
+列出旧提交、错误条件和正确行为。
+先提出最小的结构/检查改进，不直接重构。
+用旧错误证明检查失败；用正确版本证明检查通过。
+给出结果与检查的适用边界，待确认再修改正式分支。</pre>
+      <p>这是借鉴方法的示例，不是作者报告的 RTL 实验。原版 pstack 有 Cursor 插件及 Claude Code 对应插件入口（Claude Code 的插件命令有 <code>pstack:</code> 前缀）；未验证 Codex/Qoder 可以直接执行。引入新外部 Skill 前应审阅脚本、权限和修改范围，本期只阅读公开代码，未安装或运行。</p>
+      <p><a href="https://github.com/cursor/plugins/blob/main/pstack/skills/correct/SKILL.md">Cursor 官方仓库的 correct Skill</a> · <a href="https://github.com/cursor/plugins/blob/main/pstack/plugin.json">作者及版本</a> · <a href="https://github.com/lgs/lauren-plugins/blob/main/pstack/docs/guide/01-setup.md">使用指南</a> · <a href="https://x.com/poteto">Lauren Tan 的 X</a>。</p>
+    </section>
+    <section aria-labelledby="grill"><h2 id="grill">02｜Matt Pocock：设计问题有依赖，别一次把所有问题抛给人</h2>
+      <p>Matt Pocock 的 <code>grill-with-docs</code> 将两个 Skill 组合起来：<code>grilling</code> 和 <code>domain-modeling</code>。前者把设计决策表示成一棵依赖树，只问已经满足前提的问题；后者在讨论中对照代码和当前术语，及时记录已确认的术语和有意义的架构决策，而不是在最后凭聊天摘要重新猜。</p>
+      <p>举一个虚构的文件导入功能：第一轮讨论一次导入是否必须原子成功，以及同名文件怎么处理；第二轮才能追问部分失败恢复、重复导入的结果和用户可见状态。文件格式、现有代码行为是可调查的事实，不该让人替 AI 查；必须选择的行为才是设计决策。回答后重新计算哪些问题可以讨论。项目术语表只写术语，难以撤回、确有权衡并且未来读者可能疑惑的决定才值得单独写 ADR（架构决策记录）。完成讨论也不自动开始实现。</p>
+      <p>可先在现有工具中手工借鉴这套流程：<strong>先读源码和术语表，给出本轮能决定的问题与建议；等待回复，更新已确认记录，不实现。</strong> 有必要再安装 Skill。作者仓库的反馈 #685 明确指出，从列表只安装入口 Skill 会漏依赖；#1123 记录过 Codex CLI 没有同名 Skill 工具的反馈。核对当前端的依赖加载方式，不能把一个 slash command 出现在列表中当作完整功能可用。没有执行第三方 Skill。</p>
+      <p><a href="https://github.com/mattpocock/skills/blob/main/skills/engineering/grill-with-docs/SKILL.md">入口</a> · <a href="https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md">分轮提问机制</a> · <a href="https://github.com/mattpocock/skills/blob/main/skills/engineering/domain-modeling/SKILL.md">术语与决策</a> · <a href="https://github.com/mattpocock/skills/issues/685">依赖问题</a> · <a href="https://github.com/mattpocock/skills/issues/1123">工具兼容讨论</a>。</p>
+    </section>
+    <section aria-labelledby="qoder"><h2 id="qoder">03｜Qoder CLI：仅手动调用，不自动给每个任务套 Skill</h2>
+      <p>官方 CLI 文档有四种普通 Skill 状态。对于偶尔才使用的昂贵分析、发布前检查或全量测试流程，尤其值得把自动触发与手动触发分开。</p>
+      <table style="width:100%;border-collapse:collapse;text-align:left"><thead><tr><th>状态</th><th>模型自动用</th><th>手动用</th></tr></thead><tbody><tr><td><code>on</code></td><td>是</td><td>是</td></tr><tr><td><code>name-only</code></td><td>是，只展示名称</td><td>是</td></tr><tr><td><code>user-invocable-only</code></td><td>否</td><td>是</td></tr><tr><td><code>off</code></td><td>否</td><td>否</td></tr></tbody></table>
+      <p>在当前 CLI 会话输入 <code>/skills</code>，Tab 切换来源、方向键选中、Enter 查看，左右键调整 State。通常保存到当前项目的 <code>.qoder/settings.local.json</code>。Restore Inheritance 删除本地覆盖，恢复其他配置层实际决定的状态，不等于强制开启。作者的调用限制、权限以及组织策略仍然优先；插件及企业托管 Skill 另有管理机制。</p>
+      <p>可以在一个临时公开示例项目创建只打印标记、没有副作用的 <code>release-check</code> Skill，设为仅手动调用，检查状态后先发普通任务，再显式发 <code>/release-check</code>，观察加载记录。单次未触发并不能证明其他状态也禁止自动加载。这个设置不是安全沙箱，模型仍可能通过别的工具执行类似操作；真正敏感的发布和数据访问要另设权限。本条是对 CLI 官方文档的核对，不是 IDE 使用说明或已验证运行结果。</p>
+      <p><a href="https://docs.qoder.com/zh/cli/Skills">Qoder CLI 技能文档</a> · <a href="https://changelog.qoder.com/cli">CLI 更新日志</a>。</p>
+    </section>
+    <section aria-labelledby="silicon"><h2 id="silicon">04｜评测已经扩到 11 个模型：从总分转向相关任务</h2>
+      <p>SiliconBench v1.0 的公开数据由最初论文中的 6 个模型配置扩至 11 个。它有 30 个开源仓库的 94 个工程任务，70 题仅 RTL，24 题联合 RTL 与约束或物理设计，其中 15 题实际检查最终物理阶段。因此总分不是纯 RTL 修复能力。</p>
+      <table style="width:100%;border-collapse:collapse;text-align:left"><thead><tr><th>配置</th><th>仅 RTL（70）</th><th>联合（24）</th><th>全部（94）</th></tr></thead><tbody><tr><td>GPT-6.3 Astra</td><td>60</td><td>22</td><td>82</td></tr><tr><td>Gemini 4 Neon</td><td>59</td><td>21</td><td>80</td></tr><tr><td>Claude Opus 5.5</td><td>60</td><td>19</td><td>79</td></tr></tbody></table>
+      <p>更值得细看的是逐题结果：Ara 的 7 题中，Gemini 通过 6 题，Astra 和 Opus 各通过 5 题；Astra 独自通过一项 segmented load/store 任务，而 Gemini 独自通过一项 VLSU 拆分与顺序相关任务。它们的失败分布不同。时序与面积优化的 17 题里三者均通过 14 题。在这种小样本里谈绝对赢家没有依据。</p>
+      <p>公开评测可作为分配工程任务的输入：在选模型时先从 <code>tasks.json</code> 按相关仓库、问题类型和验收阶段筛选，观察不同模型通过的是不是同一组任务，而不是拿总分替代工程判断。原始数据还有 HY4、GLM-5.3、DeepSeek-V4.1-Flash-1017 等，但尚不覆盖所有日常使用配置。没有同条件结果的模型不外推分数。这是现成公开测试的数据解读，不是自建新跑分，也不是在商业设计上的实测。</p>
+      <p><a href="https://arxiv.org/abs/2612.20526">论文</a> · <a href="https://github.com/siliconbench/siliconbench.github.io/commit/e4f955fcfb3fd071348543dec8c18d312c0e80e5">五个模型扩充提交</a> · <a href="https://github.com/siliconbench/siliconbench.github.io/blob/4d775c5a738c9f1ebdf30533feacdc3a1f769fd0/data/v1.0/leaderboard.json">汇总数据</a> · <a href="https://github.com/siliconbench/siliconbench.github.io/blob/4d775c5a738c9f1ebdf30533feacdc3a1f769fd0/data/v1.0/tasks.json">逐题数据</a>。</p>
+    </section>
+    <section aria-labelledby="design"><h2 id="design">05｜把网站的设计语言整理成可执行的 DESIGN.md</h2>
+      <p>Shao Meng 的 <code>brand-to-design-md</code> Skill 针对一种常见困境：通过参考图让 AI 写页面，改到第二屏却完全不像第一屏。它从合法可访问的品牌官方网页、CSS、字体和 SVG 等资料出发，用带来源的设计规范表达颜色角色、字体层级、间距、组件、图形规则和使用边界。</p>
+      <p>更有用的是把观察与推断分开。例如在公开网站看到了某个颜色用于主要按钮，并不代表所有标题都应该用这个颜色。每个 token 应具体说明用于何处、不用于何处，以及证据来自哪个页面。可选的 demo HTML 应使用这些规则制作按钮、卡片、表单或导航，在桌面及手机宽度检查横向溢出、字体回退和显示效果，而不是只摆一排色块。</p>
+      <pre>以我有权使用的参考页面为输入。
+生成 DESIGN.md，分开记录实际提取的样式和建议的样式。
+用相同 token 做一个小页面，包含按钮、列表、卡片和表单。
+核对窄屏与宽屏布局。不要复制品牌标识或未经授权素材。</pre>
+      <p>上面是借鉴示例。真正安装前请审阅它的依赖、浏览和写文件权限；项目自述支持 Claude Code、Codex、Cursor 等 local Skill 环境，尚未运行验证。从已有设计中提取规范与把某品牌商标当作自己的标识是两回事。</p>
+      <p><a href="https://github.com/shaom/brand-to-design-md-skill/blob/main/skills/brand-to-design-md/SKILL.md">原始 Skill</a> · <a href="https://github.com/shaom/brand-to-design-md-skill">项目说明</a> · <a href="https://x.com/shao__meng">作者 X</a>（由其 GitHub 个人主页链接核实）。</p>
+    </section>
+    <section aria-labelledby="jarvis"><h2 id="jarvis">06｜摸鱼趣事：直接对着电脑描述一个 3D 物体</h2>
+      <p>Simon Willison 在 12 月 30 日的小记中描述了用 OpenAI Skydive 语音控制 Mac 的 Bambu Studio：他讲出想要的简单三维物体，系统负责建模并发送到打印机。他把这个体验比作钢铁侠的 Jarvis。不同于以前直接请 AI 写代码，这里使用语音和桌面软件完成一个实际制作流程。</p>
+      <p>他没有给出参数、3D 文件、实物测量、成功率或详细步骤，所以只作为有趣的亲身观察，不写成经过验证的教程。若有合适工具，自己试时先用简单的无风险物件，预览形状、尺寸及切片结果，确认后再打印。</p>
+      <p><a href="https://simonwillison.net/2026/Dec/30/jarvis/">Simon 本人短记</a> · <a href="https://simonwillison.net/">作者博客</a>。</p>
+    </section>
+    <p><a href="/daily/">返回日刊归档</a></p>
+  </main>
+</body>
+</html>
