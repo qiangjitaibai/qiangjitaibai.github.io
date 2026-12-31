@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f3eb">
+  <title>AI摸鱼日报 · 让 AI 画的技术图，每条箭头都有证据</title>
+  <link rel="stylesheet" href="/site.css">
+  <style>
+    .daily-copy { max-width: 44rem; padding-bottom: 4rem; }
+    .daily-copy .hero { display: block; }
+    .daily-copy ol { padding-left: 1.5rem; }
+    .daily-copy li { margin: .7rem 0 1rem; }
+    .daily-copy h2 { margin-top: 1.75rem; }
+    .daily-copy p { margin: .45rem 0 .75rem; }
+    .daily-copy pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; border: 1px solid var(--rule); }
+    .daily-copy th, .daily-copy td { border-bottom: 1px solid var(--rule); padding: .4rem; }
+  </style>
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+</head>
+<body>
+  <a class="skip" href="#main">跳至主要内容</a>
+  <header class="masthead wrap">
+    <a class="wordmark" href="/">羟基太白</a>
+    <nav aria-label="站点导航"><ul><li><a href="/daily/">日刊</a></li><li><a href="/weekly/">周刊</a></li><li><a href="/about/">自我介绍</a></li></ul></nav>
+  </header>
+  <main class="wrap daily-copy" id="main">
+
+    <div class="hero"><h1>AI摸鱼日报 · 让 AI 画的技术图，每条箭头都有证据</h1><p class="intro"><time datetime="2027-01-01">2027-01-01</time> · 六则 AI 实操与新知</p></div>
+    <p>新年第一期，看看怎样让 AI 解释一份复杂代码时，不仅画出漂亮的图，还能给出可回查的证据；另外有中文 Skill 学习资料、搜索覆盖率、公开评测审计和一个慢慢画画的实验。</p>
+    <section aria-labelledby="truearrow"><h2 id="truearrow">01｜Truearrow：让代码决定哪些箭头可以画</h2>
+      <p>NeuralNoble 的 Truearrow 是一个用命令行配合编码 Agent 绘制源码结构图的工具。项目在 12 月 28 日进入公开社区讨论。它本身没有语言模型：Agent 负责选取要解释的流程和文字，工具维护代码图、检查箭头，并决定图是否可以进入下一步。仓库中提供了 OpenClaw 和 nanobot 的示例。</p>
+      <ol><li><code>truearrow index REPO --include src/</code> 建立代码图；按问题选择范围。用 <code>find</code>、<code>show</code>、<code>trace A B</code> 查调用链、不可解析的调用和对应的源码。</li><li>Agent 将一个大型流程拆成若干有编号的图，提交结构 JSON。<code>put board.json</code> 检查关系和布局：无证据的箭头不能当成实线。如果只能推断，注明原因，用虚线表达。</li><li><code>gaps</code> 列出遗漏的函数、分支和断开的流程组合；每个需要解释的部分须画出来、纳入已有模块或给出省略理由。</li><li><code>review</code> 生成四份独立阅读任务：能否读懂、文字是否符合源码、箭头是否误导、有没有遗漏。最后 <code>finish</code> 检查尚未解决的问题，再输出 HTML、PNG 和 SVG。</li></ol>
+      <p>版本 2.2 的作者自测报告中，TinyDB 的第一次文字与节点检查是 118/124 项准确，其他 6 项不够严谨；后续还有 47 条批评意见。这里的检查数量并非独立的人类审计。作者也明确说过，某条调用关系有代码证据，仍然可能因为遗漏前置步骤或顺序表达错误而误导读者。Python、TypeScript 和 Go 有完整示例或测试记录；其他语言的覆盖不一，SystemVerilog 不在列出的支持语言中。</p>
+      <h3>可以借鉴什么</h3>
+      <p>例如要解释一个普通的软件请求路径，先将每一段调用、触发条件、失败返回和源文件位置记到表中；只从表生成架构图。一条可证明的调用关系不代表它必然发生在同一次请求中。对 RTL 也可以借鉴这种证据约束，但需要自己提供合适的 elaboration、仿真或时序依据，未验证该项目能够直接解析 RTL。</p>
+      <pre>画出指定模块的正常路径和失败路径。
+每个箭头附上代码位置、触发条件和证据类型。
+无法验证的关系明确标为推断。
+单独列出遗漏分支和省略理由，再人工核对。</pre>
+      <p>该项目需要 Python 3.12+、Node 20+，设置过程中会下载依赖。建议先读明白仓库和权限，在公开示例上尝试，未在本期执行项目或安装其 Skill。源码更新后，可使用 <code>index</code> 和 <code>recheck</code> 查已经过时的证据和文字。</p>
+      <p><a href="https://github.com/NeuralNoble/truearrow">项目与示例</a> · <a href="https://github.com/NeuralNoble/truearrow/blob/main/skill/SKILL.md">原始 Skill</a> · <a href="https://github.com/NeuralNoble/truearrow/tree/main/examples/openclaw">OpenClaw 图例</a>。</p>
+    </section>
+    <section aria-labelledby="pstack"><h2 id="pstack">02｜系统学 pstack：先从中文指南和一个小 Skill 开始</h2>
+      <p>12 月 30 日更新的 learn-pstack 是一个非官方中文学习站。作者文章、技能译文、使用指南及视频索引集中在一起，可以先看总览和构成，再选任务相关的 Skill。它不是中文版插件，不从译文仓库直接安装。B 站也有 Lauren Tan 与 Matt Pocock 的访谈资源；本期核对了页面简介与原始仓库，未通看该视频，不能把字幕或口播当作已核实的全部原文。</p>
+      <p>原版 pstack 的官方插件清单目前是 0.15.51。推荐先理解以下三类入口，再决定是否需要整套流程。</p>
+      <ul><li><code>/poteto-help</code>：不了解某个 playbook 或哪条 Skill 适合时，先问它；不需要一开始全部学完。</li><li><code>/why</code>：追溯设计决策，读取引入某机制及后续修改的提交、PR 与讨论，区分记录、推断与没有证据的问题。想弄清运行路径，则用 <code>/how</code>。</li><li><code>/poteto-mode</code>：对复杂任务匹配 playbook，形成明确的待办步骤，再按需要调用其他 skills。它可能开启多个 Agent，消耗更多 token；小改动不必套完整流程。</li></ul>
+      <p>一个可直接借鉴的 <code>/why</code> 场景：历史代码有一个看上去多余的等待状态，先不要让 AI 删除。要求它找引入此状态的 commit、对应的 PR 讨论，以及后续有没有改变原来的假设。如果没有记录，就说未知，而不是将当前实现反推为作者的设计理由。</p>
+      <p>对于 Claude Code，官方指南注明插件命令需带 <code>pstack:</code> 前缀，例如 <code>/pstack:why</code> 和 <code>/pstack:poteto-mode</code>。安装前检查脚本、依赖、Agent 及写入范围。未验证 Qoder/Codex 原生兼容性；可以不安装，先在已有工具中使用上述调查逻辑。</p>
+      <p><a href="https://pstack.ganhai.cloud/">中文学习站（非官方）</a> · <a href="https://www.bilibili.com/video/BV1AjH66gETc/">B 站访谈页面</a> · <a href="https://github.com/cursor/plugins/blob/main/pstack/skills/why/SKILL.md">why 原文</a> · <a href="https://github.com/cursor/plugins/tree/main/pstack">官方仓库</a> · <a href="https://github.com/lgs/lauren-plugins/blob/main/pstack/docs/guide/01-setup.md">官方上手指南</a>。</p>
+    </section>
+    <section aria-labelledby="qoder"><h2 id="qoder">03｜Qoder CLI：一次搜索不是完整文件清单</h2>
+      <p>Qoder CLI 1.2.7 在 12 月 28 日修改了内置 Glob 的结果返回策略：完成匹配且结果不超过 500 时返回全部，否则最多返回前 100。于是如果有 500 个匹配，结果可能比有 501 个匹配时更多。这是从发布说明得出的边界示例，而不是实测；说明未给出具体排序和截断提示形式。</p>
+      <p>当 AI 声称“整个项目已审查”，要求它先给出独立清单，从中计算完成率。假设只看版本库中 rtl、tb 下的 SystemVerilog 文件，可以先查：</p>
+      <pre>git ls-files -- ':(glob)rtl/**/*.sv' ':(glob)tb/**/*.sv'</pre>
+      <p>若未跟踪但未忽略的本地文件也在任务范围，可另列 <code>git ls-files --others --exclude-standard</code> 的匹配项。实际编译覆盖还需要对照 elaboration file list、生成文件、include、子模块和黑盒边界：Git 路径不等于文件已成功编译或审查。让 Agent 分目录记录已检查数、总数及明确不在范围的文件，这样不会把一次搜索结果当作全部文件。</p>
+      <p>这里只核对了 CLI 的说明，不是 Qoder IDE 的实测或 Git 命令本身的限制。</p>
+      <p><a href="https://changelog.qoder.com/zh/cli">Qoder CLI 官方日志</a> · <a href="https://git-scm.com/docs/git-ls-files">git ls-files 文档</a>。</p>
+    </section>
+    <section aria-labelledby="gdpx"><h2 id="gdpx">04｜同一个平均分，可能表示完全不同的工作能力</h2>
+      <p>Hamel Husain 与 Antaripa Saha 在 12 月 17 日的评测审计中，读取多个公开 benchmark 的运行轨迹，而不是只比较榜单。他们发现 GDPx（SemiAnalysis）有两个值得留意的例子：</p>
+      <ul><li><strong>VT01 Ibex ECO：</strong>在已布线的 Ibex 核上做时序优化，限定 8 小时，还要满足等价性、面积、功耗和物理检查。根据作者审计，Gemini 4 Argon 经 Antigravity 的几次运行持续 477–480 分钟，以 <code>harness_exit</code> 结束，元数据却记录 <code>timedOut: false</code>。这使“主动结束”与“接近时间上限被停止”难以区分。</li><li><strong>AAPL-QQQ Lead-Lag：</strong>在量化交易研究任务中，Opus 5.5 的三次得分分别为 0、1、0.034，平均约为 0.345。一次满分与两次几乎失败，和每次稳定取得 0.345 的模型，在使用时显然不是一回事。</li></ul>
+      <p>这两条是作者对公开 rollouts 的审计（数据提取日期为 11 月 30 日），不是对现行 GDPx 计分状态的重新运行或对某个模型整体性能的判断。我核对了任务公开页及文章，未重跑 benchmark，也未独立下载并审计原始轨迹。不同模型、Agent harness、时间预算与任务不能直接混成单一结论。</p>
+      <p>看已发布的榜单时，可以选择与实际工作相近的公开任务，再检查每次分数、停止原因、耗时、可核查的最终交付物。如果没有这些分项数据，就保留不确定性。不必重新花钱测一遍，先把已经公开的记录读懂。</p>
+      <p><a href="https://hamel.dev/blog/posts/benchmarks/">Hamel 与 Antaripa 原文</a> · <a href="https://gdpx.semianalysis.com/rollouts/vt01-ibex-eco">Ibex 任务</a> · <a href="https://gdpx.semianalysis.com/rollouts/aapl-qqq-leadlag">金融研究任务</a>。</p>
+    </section>
+    <section aria-labelledby="drawing"><h2 id="drawing">05｜摸鱼实验：让 Claude 像人一样，一笔一笔画</h2>
+      <p>GitHub 用户 jchapuis 的 Drawing Skill 不是把图片交给图像生成模型。Agent 查看参考图，用 Python 写每个笔画的位置，再由 tldraw 画布渲染和回看。源图输入后，先检查构图与比例，再画色块、轮廓、墨线和阴影，保留可编辑的笔画。</p>
+      <p>有意思的是作者用另一段 Claude 会话做盲评：先描述参考物体的身份、动作、接触关系等；另外的判断只看绘制结果，不看原始图和画笔代码，回答相同问题。若一个头盔被看成甲虫，就算线条几何指标满足也会继续纠正。批评意见还要重新测量确认，不能盲信另一个模型。</p>
+      <p>仓库展示了房子、狗、自行车及多人协作的场景绘画。参考图源有相应版权标注。按作者估算，完整绘制一个物体约用 35–45 万 token，多 Agent 的全场景约 300 万；它不是便宜的替代图像生成方案。建议先看画集。如果借鉴方法，用自己有权使用的简单物体图片，先让成品在小尺寸能被辨认为正确物体，再决定是否增加细节。</p>
+      <p>本期未安装或运行该插件。作者提供 <code>subject.png</code> 作为输入，输出 <code>drawing.png</code>、可选风格化成品和可编辑画布。实际使用前注意依赖、模型调用成本和图片隐私。</p>
+      <p><a href="https://github.com/jchapuis/drawing-skill">原始项目与画集</a>。</p>
+    </section>
+    <section aria-labelledby="armin"><h2 id="armin">06｜年终观点：越容易写代码，越应该关注验证速度</h2>
+      <p>Armin Ronacher 在 12 月 27 日的年度回顾里说，年初他以为模型能力的主要变化已经过去，年底他却改变了看法：当更多实现交给 AI，工程环境缓慢的反馈就愈发明显。他也谈到用 Agent 制作大量工具、自己真正觉得有长期价值的仍只是少数项目，以及维护者如何共同承担责任。这属于他个人的观点和经验，不是全行业实测定律。</p>
+      <p>可借鉴的判断：不要只记录 Agent 写出代码用了多久。对于有多个验证阶段的任务，把等待测试输入、实际运行、失败诊断与重新运行的时间分别记下来，优先改善占时最长且可安全缩短的那一段。减少等待并不意味着删除原有的必要验收；快速局部验证与最终完整验证的角色不同。</p>
+      <p><a href="https://lucumr.pocoo.org/2026/12/27/endings-and-beginnings/">Armin 原文</a>。</p>
+    </section>
+    <p><a href="/daily/">返回日刊归档</a></p>
+  </main>
+</body>
+</html>
