@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f3eb">
+  <title>AI摸鱼日报 · 让 AI 按性能证据挑选优化项，修完还要验证恢复</title>
+  <link rel="stylesheet" href="/site.css">
+  <style>
+    .daily-copy { max-width: 44rem; padding-bottom: 4rem; }
+    .daily-copy .hero { display: block; }
+    .daily-copy ol { padding-left: 1.5rem; }
+    .daily-copy li { margin: .7rem 0 1rem; }
+    .daily-copy h2 { margin-top: 1.75rem; }
+    .daily-copy p { margin: .45rem 0 .75rem; }
+    .daily-copy pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; border: 1px solid var(--rule); }
+    .daily-copy th, .daily-copy td { border-bottom: 1px solid var(--rule); padding: .4rem; }
+  </style>
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+</head>
+<body>
+  <a class="skip" href="#main">跳至主要内容</a>
+  <header class="masthead wrap">
+    <a class="wordmark" href="/">羟基太白</a>
+    <nav aria-label="站点导航"><ul><li><a href="/daily/">日刊</a></li><li><a href="/weekly/">周刊</a></li><li><a href="/about/">自我介绍</a></li></ul></nav>
+  </header>
+  <main class="wrap daily-copy" id="main">
+
+    <div class="hero"><h1>AI摸鱼日报 · 让 AI 按性能证据挑选优化项，修完还要验证恢复</h1><p class="intro"><time datetime="2027-01-02">2027-01-02</time> · 六则 AI 实操与新知</p></div>
+    <p>今天从性能工程师的一条提示词说起：先分析真实运行数据，给出可比较的候选方案，再让 Agent 执行经过选择的优化。另有 Claude Code 命令、问题状态机、SDK 技能管理和两个实验。</p>
+    <section aria-labelledby="performance"><h2 id="performance">01｜Brendan Gregg：优化之前，先给候选项排队</h2>
+      <p>性能工程师 Brendan Gregg 在 2026 年 12 月 29 日的《Performance Prompts》里分享了自己用于生产环境的工作方法。他曾在 Netflix、Intel 工作，现从事 ChatGPT 数据中心性能工程。这篇文章和两场公开演讲讲的是怎样把传统性能分析变成 Agent 可执行的任务。</p>
+      <ol><li>拿指定应用最近一小时的 CPU profile，而不是只让 AI 看源码猜瓶颈。</li><li>先不要改代码。让 Agent 给每个优化候选编号，列出预估收益、证据和副作用，并按可能的收益排序。</li><li>检查已有的修复和同事正在进行的工作。作者增加这一步，是因为尚未部署的修复曾被 Agent 当成新的优化机会再次提出。</li><li>人工选好候选项，再让 Agent 完成实现、验证和 PR。作者报告可通过编号直接指定要继续的项目；实际环境里已有测试、预发布与统计验证工具。</li></ol>
+      <p>原文要求十个候选是作者的工作习惯。借鉴时我建议改成“最多十个，有证据才列”，避免为了满足数量而制造无效优化。预计收益来自分析，不等于实测收益；优化前后的实验应保持负载、版本及测量口径一致。</p>
+      <h3>进一步：Codex 如何在修完之后继续跟进</h3>
+      <p>作者提到的 Performance Factory 有 Okay Zed 和 Cyrus Forbes 在 11 月 19 日发布的详细工程文章。它将任务放在外部状态机而非单个会话里：告警触发调查，另一次 Codex 会话尝试反驳诊断，提出修复，工程师审查和部署，部署后自动唤醒 Agent 对比历史基线。没有恢复便回到调查；部分恢复可新建任务针对剩余问题。等待 PR 反馈等事件时不需要让模型一直循环。</p>
+      <p>他们遇到过一个图片下载失败的案例：初步诊断把问题归因于一个文件定位服务，但审查 Agent 发现该服务已经恢复，图片仍在失败，于是重新调查。文章还给出内部记录：三个多月有超过 1,700 次调查，600 多次定位到原因；人工抽查 100 个根因建议，70% 准确，剩余 30% 需要进一步完善或因果证据不足。不是独立评测，也没有证明所有修复通过或无需人类部署。</p>
+      <h3>今天可以试的办法</h3>
+      <p>对一个普通公开程序或合成性能数据，先把不同运行的指标、负载、版本、已知问题列表交给 AI，生成“候选编号 / 证据 / 预期收益 / 代价 / 验证方式”的表。只有确认目标后才做修改。另存任务状态与独立验收结果：例如诊断有证据但修改还没完成测试，不能标为已解决。</p>
+      <p>技术人员值得关注的作者：<a href="https://x.com/brendangregg">Brendan Gregg (@brendangregg)</a>，个人网站有性能分析、火焰图及 AI 性能工程文章。本期核对了个人主页给出的账号链接；没有直接读取其 X 最新动态。</p>
+      <p><a href="https://www.brendangregg.com/blog/2026-12-29/performance-prompts.html">作者原文与演讲入口</a> · <a href="https://www.usenix.org/conference/srecon26emea/presentation/plenary-gregg">USENIX 演讲</a> · <a href="https://openai.com/index/how-openai-performance-factory-keeps-chatgpt-fast/">Performance Factory 工程原文</a>。</p>
+    </section>
+    <section aria-labelledby="run"><h2 id="run">02｜Claude Code：给 Agent 一份真实的启动配方</h2>
+      <p>Addy Osmani 在 12 月 27 日的长文中介绍了一个小型服务的例子。他用 Claude 生成启动与基本测试的 Skill，约半分钟完成，并在过程中发现一个意外的故障。重点不是启动一次就算成功，而是将成功的操作保存，供下一个会话复用。</p>
+      <ol><li>在有权运行的测试项目里打开支持这些命令的 Claude Code，选择干净的开发环境。</li><li>输入 <code>/run-skill-generator</code>。根据官方文档，它会探索项目启动方式，保存成功的依赖安装、环境变量和启动命令，形成 <code>.claude/skills/run-&lt;name&gt;/</code> 下的项目 Skill。它可能实际运行命令并写入项目，注意权限及提交行为。</li><li>审阅生成的启动配方，确保只包含测试环境、变量名称或安全取值方式，而非真实令牌、密码。再用另一个干净会话的 <code>/run</code> 启动、<code>/verify</code> 验证真正运行的功能。后者也可记录项目的验证步骤。</li></ol>
+      <p>可迁移到其他项目：若 Agent 每次都花十分钟猜怎样启动测试环境，先解决这个重复发现问题；环境变化后再更新配方。单元测试通过和应用正常运行是两件事。对于必须用专用仿真器、私有工具或特殊授权的项目，需要事先提供合规的环境，不要盲目执行生成命令。此处核对了当前官方文档及作者的演示描述，没有在本期实际运行 Claude Code，也不声称 Qoder 与 Codex 支持这两个 slash command。</p>
+      <p><a href="https://addyo.substack.com/p/how-to-hand-claude-code-bigger-work">Addy 的 12 个方法</a> · <a href="https://code.claude.com/docs/en/skills">Claude Code 官方 Skill 说明</a>。</p>
+    </section>
+    <section aria-labelledby="triage"><h2 id="triage">03｜推荐 Skill：Matt Pocock 的 /triage</h2>
+      <p>这是 Issue 与外部 PR 的分流工具，不是一个自动修复所有 Bug 的命令。每个问题有一个类别（Bug 或功能需求）以及一个当前处理状态。尚未分流先评估；信息不够则补充；可委托 Agent 时写好交接说明；需要人工判断时标记人工处理；不做的事项则明确关闭理由。</p>
+      <p>原始 Skill 先检查类似需求是否已经实现或拒绝过，并将建议交给维护者判断。对于 Bug，先尝试复现；功能需求有必要才调用 grilling、domain-modeling 澄清。把原本零散的讨论转成任务执行者可以使用的 Agent Brief。人工标记状态可有例外，不能把状态标签本身当作验证成功。</p>
+      <p>我最喜欢它的交接说明：Issue 可能放上两周，文件和行号都可能变，因此把稳定的行为、接口与验收条件作为任务合同。下面是假设的普通队列模块例子，并非作者的测试记录：</p>
+      <pre>现象：队列满时，新请求覆盖现有元素。
+目标：满队列时返回明确的失败结果，原有顺序不变。
+接口：enqueue 返回是否接受；dequeue 按 FIFO 取出。
+验收：正常入队；满队列拒绝；出队顺序不变；空队列返回预期错误。
+范围外：不要修改容量及外部协议。
+证据：先复现原问题；未复现时列出缺失的输入。</pre>
+      <p>原版 <code>/triage</code> 是显式调用，配置好 Issue tracker 与角色映射才能管理实际标签；依赖其他 Skill 的步骤亦需完整配置。它可以评论、改标签甚至关闭 Issue，不能将其当成只读工具；实际使用时应审查权限。只想借鉴方法，可以先让已有编码 Agent 离线输出分流建议和 Brief，人工决定是否应用。没有安装或执行这个 Skill，也没有验证各工具的兼容性。</p>
+      <p><a href="https://github.com/mattpocock/skills/blob/558baad362af1352fb24c7998d758ba15ed8d581/skills/engineering/triage/SKILL.md">triage 原始 Skill（12 月 28 日仓库版本）</a> · <a href="https://github.com/mattpocock/skills/blob/main/skills/engineering/triage/AGENT-BRIEF.md">Agent Brief 模板及例子</a>。</p>
+    </section>
+    <section aria-labelledby="qoder"><h2 id="qoder">04｜Qoder SDK：发现 Skill 不等于主模型能调用</h2>
+      <p>12 月 31 日发布的 Qoder CLI 1.2.9 宣布支持在启动会话前按目录查询 Skill、插件、子 Agent，并在资源文件变化时默认同步刷新。另修复已有会话切换新自定义供应商或模型后提问、重试失败的问题。</p>
+      <p>SDK 文档中 TypeScript 和 Python 的 Skill 配置有一个值得注意的区别：<code>options.skills</code> 的字符串列表决定主会话模型能看到并通过 Skill 工具调用什么，但不改变资源发现清单。假设一个测试项目提供 <code>review-rtl</code> 和 <code>snapshot-summary</code> 两个自定义 Skill，下面为按官方例子改写的 TypeScript 配置片段（未执行）：</p>
+      <pre>const q = query({
+  prompt: '使用审查技能生成问题清单，不修改文件',
+  options: {
+    cwd: '/path/to/toy-project',
+    settingSources: ['project'],
+    allowedTools: ['Read', 'Grep'],
+    skills: ['review-rtl'],
+  },
+});</pre>
+      <p>两者本来均可被发现的前提下，期望资源目录仍含两个 Skill，但主会话的 Skill 调用只允许 <code>review-rtl</code>。若要从发现列表也隐藏另一项，文档的设置是 <code>settings: { skillOverrides: { 'snapshot-summary': 'off' } }</code>。插件技能则用插件限定名称。可将这两个列表分别呈现在自建 Agent 界面，避免将“已发现”误标为“已启用”。</p>
+      <p>这是 Agent SDK 的行为，不是普通 IDE 设置，Java 接口与内置 Skill 加载策略也不同。上述测试是假设的文档推论，不是实测；1.2.9 新增会话前资源查询的具体 API 签名未核实，因此不冒充已可直接运行的完整示例。Skill 白名单与发现控制不等于文件系统、网络或命令执行沙箱。</p>
+      <p><a href="https://changelog.qoder.com/zh/cli">1.2.9 更新日志</a> · <a href="https://docs.qoder.com/cli/sdk/skills">SDK Skills 官方文档</a>。</p>
+    </section>
+    <section aria-labelledby="armin"><h2 id="armin">05｜Armin Ronacher：把错答案变成下一轮实验的输入</h2>
+      <p>1 月 1 日，Armin Ronacher 发表《Agents Don’t Hallucinate》。他做了一个有趣的实验：设计一个不完全等同于现成语言的玩具编译器，把二进制交给 Claude Opus 5.6，让模型写出语言文档。</p>
+      <p>该模型先检查帮助和编译器中可见的字符串，编写短程序来探索语言。遇到特殊语法失败，就调整测试用例，比较编译器错误，再缩小候选范围；接着利用批量小程序探索算术、溢出、递归等行为。约五分钟后写出了初版文档。在新会话里，模型依照文档写程序并修订错误。初稿认为 <code>unit</code> 不存在字面量，实际测试发现 <code>()</code> 是合法的。</p>
+      <p>作者报告 DeepSeek V4.1 Flash 也能完成类似探索。他明确说明首个例子里可见的标准库与注释给了模型很大帮助，另一个隐藏这些信息的实验耗时较长；文章包含公开会话记录。本期读取了作者的文章，没有重新运行编译器或逐条独立核对全部会话，也不把标题理解成 Agent 不会产生幻觉。</p>
+      <h3>值得借鉴的不是猜测本身</h3>
+      <p>用自己编写并有权操作的玩具 DSL 或参考实现试一试：每条关于行为的文档都配一组最小正例和反例，由可重复的程序输出决定结论；第二个会话只拿文档和工具，重新写测试。没有实验覆盖的部分写“未知”。编译成功也不代表行为正确，还要检查实际输出。目的在于给 Agent 可判断真假的反馈，而非让它靠自信编造规范。</p>
+      <p><a href="https://lucumr.pocoo.org/2027/1/1/agents-dont-hallucinate/">作者实验、会话和玩具项目入口</a>。</p>
+    </section>
+    <section aria-labelledby="game"><h2 id="game">06｜摸鱼：把年代和游戏类型变成可操作的机制</h2>
+      <p>沃顿商学院教授 Ethan Mollick 在 12 月 21 日的《Machines I Built in My Sleep》分享了一个游戏创意实验。他要求 Claude Opus 5.6 让历史年代和游戏类型共同影响视觉与玩法。模型提出十一种创意、选择其中一个，并据作者说约三个半小时生成可玩的 Times Table。</p>
+      <p>游戏里的年代变化并非单纯皮肤：有颜色门锁时切到 1978 年，无色的世界让原先颜色不匹配的钥匙可用于开门；改成射击或角色扮演玩法，处理敌人的手段也会变化。作者提供过反馈，其他大量设计、测试和实现由 AI 完成。这是一个创意玩具，而非已验证的商业游戏制作流程。</p>
+      <p>可以先体验页面，再借鉴这个创意约束：挑两种可以在玩法中实时切换的维度，不止换外观，而要各自改变规则，并设计一关必须利用规则变化才能解决。试玩网页已核对存在，本期没有亲自完整通关或测量开发耗时。</p>
+      <p><a href="https://play-times-table.netlify.app/">Times Table 试玩页</a> · <a href="https://www.oneusefulthing.org/p/machines-i-built-in-my-sleep">Ethan Mollick 原文</a>。</p>
+    </section>
+    <p><a href="/daily/">返回日刊归档</a></p>
+  </main>
+</body>
+</html>
